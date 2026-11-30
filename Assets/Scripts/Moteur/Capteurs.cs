@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 using UnityEngine;
 using extOSC;
 
@@ -24,8 +27,21 @@ public class Capteurs : MonoBehaviour
 
     [Header("Envoi OSC (Unity → TouchDesigner)")]
     [Tooltip("Pour envoyer à TouchDesigner le code du numpad (il change à chaque partie) et, plus tard, la serrure.\n" +
-             "Sur l'OSCTransmitter : l'IP et le port de l'ordi de TouchDesigner.")]
+             "Vide = créé tout seul quand le jeu roule (avec « Port Touch Designer » ci-dessous).\n" +
+             "Rempli = on garde ses réglages (seule son IP suit « Trouver Ip Touch Designer », si cochée).")]
     public OSCTransmitter transmetteur;
+
+    [Tooltip("Coché : Unity répond à l'ordi qui lui envoie l'OSC. L'IP de TouchDesigner est trouvée toute seule, " +
+             "dès son premier message : rien à écrire, même si l'IP change (autre réseau, autre ordi).\n" +
+             "Décoché : Unity envoie à « Ip Touch Designer ».")]
+    public bool trouverIpTouchDesigner = true;
+
+    [Tooltip("L'IP de l'ordi de TouchDesigner (ex. 192.168.1.30). Utilisée si la case du dessus est décochée, " +
+             "ou en attendant le premier message de TouchDesigner. Vide = attendre son premier message.")]
+    public string ipTouchDesigner = "";
+
+    [Tooltip("Le port où TouchDesigner écoute (le « Network Port » de son OSC In DAT). 7001 par défaut.")]
+    public int portTouchDesigner = 7001;
 
     [Header("Adresses OSC — à valider avec l'équipe TouchDesigner")]
     [Tooltip("Angle de la poignée, de -1 à 1.")]
@@ -104,16 +120,26 @@ public class Capteurs : MonoBehaviour
     {
         public string valeur;
         public float heure;
+        public string ip;   // l'ordi qui l'a envoyé (vide si inconnu)
     }
 
     /// <summary>Le dernier message reçu sur chaque adresse OSC (même les adresses inconnues).</summary>
     public static readonly Dictionary<string, MessageRecu> DerniersMessages = new Dictionary<string, MessageRecu>();
 
-    /// <summary>Texte du genre « port 7000 — IP de cet ordi : 10.10.35.10 ».</summary>
-    public static string TexteConnexion { get; private set; } = "Aucun récepteur OSC";
+    /// <summary>
+    /// Texte du genre « réception : port 7000 · IP de cet ordi : 192.168.1.20 (en0) · envoi : 192.168.1.30:7001 ».
+    /// Toutes les IP de l'ordi sont affichées (Wi-Fi, câble...) : TouchDesigner doit envoyer à celle du même réseau que lui.
+    /// </summary>
+    public static string TexteConnexion => $"{texteReception}\n{TexteEnvoi}";
+
+    static string texteReception = "Aucun récepteur OSC";
+
+    // L'IP de TouchDesigner trouvée dans ses messages. « static » : gardée quand la scène se recharge.
+    static string ipTrouvee;
 
 
     static Capteurs instance;
+    bool transmetteurCree;      // true = l'OSCTransmitter a été créé par ce script (pas assigné dans la scène)
     DetecteurAppui detecteurSonnette;
     DetecteurAppui detecteurHeurtoir;
     bool codeDejaRecu;          // false tant qu'aucune valeur /code n'est arrivée depuis le chargement
@@ -129,13 +155,17 @@ public class Capteurs : MonoBehaviour
 
     void Start()
     {
+        PreparerEnvoi();
+
         if (recepteur == null)
         {
+            texteReception = "<color=#ff7070>Aucun OSCReceiver sur Jeu → Capteurs</color>";
             Debug.LogError("[Capteurs] Aucun OSCReceiver assigné : seul le clavier de debug va fonctionner.");
             return;
         }
 
-        TexteConnexion = $"port {recepteur.LocalPort} — IP de cet ordi : {OSCUtilities.GetLocalHost()}";
+        texteReception = $"Réception : port {recepteur.LocalPort} · IP de cet ordi : {AdressesIP()}";
+        Debug.Log($"[Capteurs] OSC — {texteReception}. TouchDesigner doit envoyer à une de ces IP, sur le port {recepteur.LocalPort}.");
 
         recepteur.Bind("*", NoterPourLeMoniteur);   // "*" = toutes les adresses
         recepteur.Bind(adressePoignee, message => ChangerPoignee(LireNombre(message)));
@@ -252,20 +282,124 @@ public class Capteurs : MonoBehaviour
     }
 
     /// <summary>true si un OSCTransmitter est assigné (sinon EnvoyerOSC écrit seulement dans la Console).</summary>
-    public static bool PeutEnvoyerOSC => instance != null && instance.transmetteur != null;
+    /// <summary>true si Unity sait où envoyer à TouchDesigner (un transmetteur ET une IP).</summary>
+    public static bool PeutEnvoyerOSC => instance != null && instance.transmetteur != null && !string.IsNullOrEmpty(instance.IpEnvoi);
 
     /// <summary>Envoie une valeur à TouchDesigner (ex. : ouvrir la serrure). Ne fait rien si l'adresse est vide.</summary>
     public static void EnvoyerOSC(string adresse, float valeur)
     {
         if (string.IsNullOrEmpty(adresse)) return;
 
-        if (instance == null || instance.transmetteur == null)
+        if (!PeutEnvoyerOSC)
         {
-            Debug.Log($"[Capteurs] (aucun transmetteur OSC) {adresse} {valeur}");
+            Debug.Log($"[Capteurs] (IP de TouchDesigner pas encore connue) {adresse} {valeur}");
             return;
         }
 
         instance.transmetteur.Send(new OSCMessage(adresse, OSCValue.Float(valeur)));
+    }
+
+    /// <summary>Pour le panneau : où Unity envoie, ou pourquoi il n'envoie pas encore.</summary>
+    public static string TexteEnvoi
+    {
+        get
+        {
+            if (instance == null || instance.transmetteur == null) return "Envoi vers TouchDesigner : aucun transmetteur";
+
+            int port = instance.transmetteur.RemotePort;
+            string ip = instance.IpEnvoi;
+            if (string.IsNullOrEmpty(ip))
+            {
+                return $"<color=#ffcc66>Envoi vers TouchDesigner (port {port}) : en attente de son premier message " +
+                       "(ou remplir « Ip Touch Designer » sur Jeu → Capteurs)</color>";
+            }
+
+            string comment = ip == ipTrouvee ? "trouvée toute seule" : "écrite dans Jeu → Capteurs";
+            return $"Envoi vers TouchDesigner : {ip}:{port}  ({comment})";
+        }
+    }
+
+
+    // ---------- Envoi : l'IP de TouchDesigner ----------
+
+    /// <summary>
+    /// Prépare l'envoi vers TouchDesigner. Sans OSCTransmitter dans la scène, on en crée un (rien à brancher).
+    /// IP : celle trouvée dans un message de TouchDesigner, sinon « Ip Touch Designer », sinon on attend son premier message.
+    /// </summary>
+    void PreparerEnvoi()
+    {
+        if (transmetteur == null)
+        {
+            transmetteur = gameObject.AddComponent<OSCTransmitter>();
+            transmetteur.RemotePort = portTouchDesigner;
+            transmetteurCree = true;
+        }
+
+        string ip = trouverIpTouchDesigner && !string.IsNullOrEmpty(ipTrouvee) ? ipTrouvee : ipTouchDesigner.Trim();
+        if (string.IsNullOrEmpty(ip)) return;
+
+        if (IPAddress.TryParse(ip, out _)) transmetteur.RemoteHost = ip;
+        else Debug.LogError($"[Capteurs] « Ip Touch Designer » n'est pas une IP valide : « {ip} » (exemple : 192.168.1.30).");
+    }
+
+    /// <summary>L'IP où Unity envoie, ou null si on ne la connaît pas encore.</summary>
+    string IpEnvoi
+    {
+        get
+        {
+            if (transmetteur == null) return null;
+
+            // Un transmetteur créé par ce script garde « 127.0.0.1 » tant qu'on n'a pas d'IP : ce n'est pas une vraie IP.
+            bool ipConnue = !transmetteurCree || !string.IsNullOrEmpty(ipTrouvee) || IPAddress.TryParse(ipTouchDesigner.Trim(), out _);
+            return ipConnue ? transmetteur.RemoteHost : null;
+        }
+    }
+
+    /// <summary>Un message vient d'arriver : si c'est d'une nouvelle IP, Unity répond désormais à cette IP.</summary>
+    void SuivreIpTouchDesigner(IPAddress ip)
+    {
+        if (!trouverIpTouchDesigner || ip == null || transmetteur == null) return;
+
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        string texte = ip.ToString();
+        if (texte == ipTrouvee && transmetteur.RemoteHost == texte) return;
+
+        ipTrouvee = texte;
+        transmetteur.RemoteHost = texte;
+        Debug.Log($"[Capteurs] TouchDesigner trouvé : {texte}. Unity lui envoie sur le port {transmetteur.RemotePort}.");
+    }
+
+    /// <summary>
+    /// Toutes les IP (IPv4) de cet ordi, avec le nom de la carte réseau :
+    /// « 127.0.0.1 (TouchDesigner sur ce même ordi), 192.168.1.20 (en0), 10.0.0.5 (en7) ».
+    /// </summary>
+    static string AdressesIP()
+    {
+        var liste = new List<string>();
+        try
+        {
+            foreach (NetworkInterface carte in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (carte.OperationalStatus == OperationalStatus.Down) continue;
+                if (carte.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+
+                foreach (UnicastIPAddressInformation adresse in carte.GetIPProperties().UnicastAddresses)
+                {
+                    if (adresse.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    string texte = adresse.Address.ToString();
+                    if (texte.StartsWith("127.") || texte.StartsWith("169.254.")) continue;   // pas un vrai réseau
+                    liste.Add($"{texte} ({carte.Name})");
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[Capteurs] Impossible de lister les cartes réseau : {e.Message}");
+        }
+
+        if (liste.Count == 0) liste.Add(OSCUtilities.GetLocalHost());
+        liste.Insert(0, "127.0.0.1 (TouchDesigner sur ce même ordi)");
+        return string.Join(", ", liste);
     }
 
 
@@ -312,6 +446,12 @@ public class Capteurs : MonoBehaviour
 
         recu.valeur = message.Values.Count > 0 ? LireNombre(message).ToString("0.##") : "(vide)";
         recu.heure = Time.time;
+
+        IPAddress ip = message.Ip;
+        if (ip != null && ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        recu.ip = ip != null ? ip.ToString() : "";
+
+        if (instance != null) instance.SuivreIpTouchDesigner(ip);
     }
 
     /// <summary>Lit la première valeur du message, peu importe son type (float, int, texte...).</summary>

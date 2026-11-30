@@ -183,7 +183,9 @@ Aller directement à une autre étape (ou la rejouer) = recharger la scène, app
 
 ## 5. Contrat OSC (pour l'équipe TouchDesigner)
 
-Unity écoute sur le **port 7000**. L'IP exacte de l'ordi est affichée dans le panneau opérateur (moniteur OSC).
+Unity écoute sur le **port 7000**, sur toutes les cartes réseau du Mac. **Toutes** les IP du Mac (Wi-Fi, câble…) sont affichées dans le panneau opérateur (moniteur OSC) : TouchDesigner doit envoyer à celle qui est **sur le même réseau que lui**.
+
+Unity **répond** à TouchDesigner (le code de la partie, `/code_attendu`) **sans rien brancher** : il trouve l'IP de l'ordi de TouchDesigner dans son premier message, et envoie sur le **port 7001** (son OSC In DAT). Le moniteur OSC affiche d'où vient chaque message et où Unity envoie.
 Les valeurs peuvent être des float, des int, des booléens ou du texte (« 1 »).
 
 | Objet | Adresse | Valeur | À noter |
@@ -193,10 +195,57 @@ Les valeurs peuvent être des float, des int, des booléens ou du texte (« 1 »
 | Heurtoir | `/vibration` | 1 = coup détecté | Anti-rebond 0,25 s. |
 | Interrupteur | `/switch` | 1 allumé, 0 fermé | Seul un **changement** compte. |
 | Numpad | `/code` | **0** = rien, **1** = bon code, **-1** = mauvais code | **TouchDesigner vérifie le code** (celui reçu sur `/code_attendu`) et envoie **en continu**. Un essai compte quand la valeur **change** (0 → 1 ou 0 → -1) : **revenir à 0 entre deux essais**. La toute première valeur reçue après un (re)chargement de la scène est ignorée (c'est l'état actuel, pas un essai). |
-| Code de la partie | `/code_attendu` | un nombre, ex. `924` | **Unity → TD.** Le code à vérifier : il change à chaque partie. Envoyé au début de l'étape 3, puis chaque seconde pendant l'étape. Il faut un `OSCTransmitter` assigné sur `Jeu → Capteurs` (IP et port de l'ordi de TouchDesigner). Adresse modifiable sur `3 - Code du numpad`. |
-| *(optionnel)* Serrure | au choix (ex. `/porte`) | 1 ouvrir, 0 verrouiller | Unity → TD. Remplir `Adresse Osc Porte` sur les étapes 0 et 4, et assigner un `OSCTransmitter` sur `Jeu → Capteurs`. **Pas utilisé pour l'instant.** |
+| Code de la partie | `/code_attendu` | un nombre, ex. `924` | **Unity → TD.** Le code à vérifier : il change à chaque partie. Envoyé au début de l'étape 3, puis chaque seconde pendant l'étape, vers **l'IP de TouchDesigner (trouvée toute seule), port 7001**. Adresse modifiable sur `3 - Code du numpad`. |
+| *(optionnel)* Serrure | au choix (ex. `/porte`) | 1 ouvrir, 0 verrouiller | Unity → TD. Remplir `Adresse Osc Porte` sur les étapes 0 et 4 (envoyé à la même IP et au même port que `/code_attendu`). **Pas utilisé pour l'instant.** |
 
 Les adresses, les anti-rebonds et le seuil de bruit de la poignée se changent dans l'Inspector (`Jeu → Capteurs`), sans toucher au code.
+
+Réglages de l'envoi, sur `Jeu → Capteurs` :
+
+| Réglage | Effet |
+|---|---|
+| Transmetteur | Vide (normal) : créé tout seul quand le jeu roule. Rempli : on garde ses réglages, seule son IP suit la case du dessous |
+| Trouver Ip Touch Designer | Coché (normal) : Unity répond à l'ordi qui lui envoie l'OSC. Décoché : il envoie à « Ip Touch Designer » |
+| Ip Touch Designer | L'IP de l'ordi de TouchDesigner. Seulement si la case du dessus est décochée, ou pour envoyer avant son 1er message |
+| Port Touch Designer | Le port de l'OSC In DAT de TouchDesigner (7001) |
+
+### Brancher TouchDesigner, pas à pas
+
+**TouchDesigner sur le même Mac que Unity (notre cas).** Pas de réseau, pas de Wi-Fi : tout passe par `127.0.0.1`.
+
+1. Ouvrir le projet TouchDesigner, puis **Dialogs → Textport and DATs** (Alt+T).
+2. Coller cette ligne et faire Entrée :
+
+   ```
+   exec(open('/Users/fanto/Documents/La-Porte/Outils/TouchDesigner/brancher_unity.py', encoding='utf-8').read())
+   ```
+
+   Le script (`Outils/TouchDesigner/brancher_unity.py`) affiche les réglages d'avant, envoie l'OSC Out vers `127.0.0.1`, port 7000, crée l'OSC In DAT `osc_depuis_unity` sur le port 7001, vérifie les noms des canaux et qu'aucun OSC In de TouchDesigner n'écoute le port 7000 (sur le même Mac, un seul programme peut écouter un port). On peut le relancer sans danger.
+3. Lire ce qu'il écrit (les « ! » sont à corriger), puis **Ctrl+S** dans TouchDesigner.
+4. Unity : Play. Le moniteur OSC du panneau doit afficher les adresses en vert, « de 127.0.0.1 », et « Envoi vers TouchDesigner : 127.0.0.1:7001 ».
+
+**TouchDesigner sur un autre ordi.** Mêmes réglages, mais avec l'IP du Mac à la place de `127.0.0.1` :
+
+**Le réseau.** Le Mac (Unity) et le PC (TouchDesigner) doivent être sur le **même réseau**. Le Wi-Fi du cégep bloque souvent les messages entre deux ordis : le plus sûr est un **câble Ethernet** entre les deux (ou un petit routeur, ou le partage de connexion d'un téléphone).
+
+**Dans Unity (Mac).**
+
+1. Lancer le jeu. Le panneau opérateur affiche, dans le moniteur OSC : `Réception : port 7000 · IP de cet ordi : …`. Noter l'IP qui est sur le même réseau que le PC (ex. `192.168.2.10 (en5)` pour le câble).
+2. La 1re fois, macOS peut demander d'**autoriser les connexions entrantes** pour Unity (ou le build) : **Autoriser**. (Réglages Système → Réseau → Coupe-feu → Options, si on a cliqué Refuser.)
+
+**Dans TouchDesigner (PC).**
+
+1. **Envoyer à Unity** : un **OSC Out CHOP** (ou OSC Out DAT).
+   - *Network Address* : l'IP du Mac (étape 1 ci-dessus). *Network Port* : **7000**. *Protocol* : Messaging (UDP).
+   - Un canal par capteur, nommé avec l'adresse : `rotation`, `sonette`, `vibration`, `switch`, `code` (voir le tableau plus haut).
+2. **Recevoir le code de la partie** : un **OSC In DAT** (ou CHOP), *Network Port* : **7001**. À l'étape 3, il reçoit `/code_attendu` chaque seconde.
+3. Le Coupe-feu Windows peut bloquer TouchDesigner : l'autoriser sur les réseaux **privés ET publics**.
+
+**Vérifier (dans le panneau opérateur).**
+
+- Chaque adresse reçue s'affiche en **vert**, avec l'IP du PC (« de 192.168.2.20 »). **Rien ne s'affiche** : le problème est le réseau, l'IP ou le port dans TouchDesigner, ou un coupe-feu, pas Unity.
+- Une adresse s'affiche mais **le jeu ne réagit pas** : elle n'a pas le bon nom (ex. `/chan1/rotation` au lieu de `/rotation`). Corriger le nom du canal dans TouchDesigner, ou l'adresse sur `Jeu → Capteurs`.
+- La ligne **Envoi vers TouchDesigner** montre l'IP du PC et le port 7001 (« trouvée toute seule ») : à l'étape 3, l'OSC In DAT de TouchDesigner doit recevoir `/code_attendu`.
 
 ---
 
@@ -508,7 +557,8 @@ vent animée, étincelles, sons…), remesure les journaux, cherche les référe
 
 - [ ] **TD** : envoyer l'interrupteur sur `/switch` (sinon, utiliser la touche **L**).
 - [ ] **TD** : recevoir le code de la partie sur `/code_attendu`, le comparer à ce qui est tapé, et envoyer `/code` **en continu** (0 / 1 / -1).
-- [ ] Ajouter un **OSCTransmitter** (IP et port de l'ordi de TD) et l'assigner sur `Jeu → Capteurs → Transmetteur` : sans lui, TD ne reçoit pas le code.
+- [x] L'envoi vers TD (`/code_attendu`) : plus rien à brancher, Unity trouve l'IP de TD toute seule et envoie au port 7001 (section 5).
+- [ ] **TD** : un OSC In DAT sur le port **7001** pour recevoir `/code_attendu`.
 - [ ] Le **nombre de couleurs** de la combinaison, et quelles lumières du plafond les affichent (pour l'instant : light 3, light 2, light 1 = Bleu → Vert → Rouge).
 - [ ] Ce qui se passe quand le visiteur se **trompe de couleur** (pour l'instant : 3 clignotements et on recommence au début de la combinaison).
 - [x] Modéliser les **têtes** (3 tombent au hasard à la place des cubes).
