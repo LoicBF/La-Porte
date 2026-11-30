@@ -361,7 +361,7 @@ public class PanneauOperateur : MonoBehaviour
 
             // Le moniteur OSC.
             tampon.Clear();
-            tampon.Append("<b>Moniteur OSC</b>  (").Append(Capteurs.TexteConnexion).Append(")\n");
+            tampon.Append("<b>Moniteur OSC</b>\n").Append(Capteurs.TexteConnexion).Append("\n");
             if (Capteurs.DerniersMessages.Count == 0)
             {
                 tampon.Append("<color=#ff7070>Aucun message OSC reçu. Vérifier que TouchDesigner roule, " +
@@ -373,7 +373,8 @@ public class PanneauOperateur : MonoBehaviour
                 {
                     float ilYA = Time.time - paire.Value.heure;
                     string couleur = ilYA < 2f ? "#70ff70" : "#aaaaaa";   // vert = reçu récemment
-                    tampon.Append($"<color={couleur}>{paire.Key}   =   {paire.Value.valeur}      (il y a {ilYA:0.0} s)</color>\n");
+                    string de = string.IsNullOrEmpty(paire.Value.ip) ? "" : $"   de {paire.Value.ip}";
+                    tampon.Append($"<color={couleur}>{paire.Key}   =   {paire.Value.valeur}      (il y a {ilYA:0.0} s{de})</color>\n");
                 }
             }
             Ecrire(osc, tampon.ToString());

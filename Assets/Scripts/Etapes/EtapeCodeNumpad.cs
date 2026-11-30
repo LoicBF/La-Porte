@@ -17,7 +17,7 @@ public class EtapeCodeNumpad : Etape
     [Header("Envoi du code à TouchDesigner")]
     [Tooltip("Adresse OSC où Unity envoie le code de la partie (un nombre à 4 chiffres, ex. 9125) :\n" +
              "au début de l'étape, puis chaque seconde tant qu'elle dure. Vide = ne rien envoyer.\n" +
-             "Il faut un OSCTransmitter sur Jeu → Capteurs (IP et port de l'ordi de TouchDesigner).")]
+             "Unity l'envoie à l'ordi de TouchDesigner : voir Jeu → Capteurs (IP trouvée toute seule, port 7001 par défaut).")]
     public string adresseOscCode = "/code_attendu";
 
     [Header("Sons (optionnels)")]
@@ -75,8 +75,9 @@ public class EtapeCodeNumpad : Etape
     {
         ReglagesJeu reglages = ReglagesJeu.Instance;
         string envoi = Capteurs.PeutEnvoyerOSC
-            ? $"Envoyé à TouchDesigner sur {adresseOscCode}"
-            : "<color=#ff7070>Pas d'OSCTransmitter sur Jeu → Capteurs : TouchDesigner ne reçoit pas le code!</color>";
+            ? $"Envoyé à TouchDesigner sur {adresseOscCode} ({Capteurs.TexteEnvoi.Replace("Envoi vers TouchDesigner : ", "")})"
+            : "<color=#ff7070>TouchDesigner ne reçoit pas le code : Unity ne connaît pas encore son IP " +
+              "(il doit d'abord envoyer de l'OSC à Unity, ou remplir « Ip Touch Designer » sur Jeu → Capteurs).</color>";
 
         return $"Code : {reglages.CodeNumpad}  ({reglages.TexteTetesTombees()})\n" +
                $"{envoi}\n" +

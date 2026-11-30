@@ -3820,6 +3820,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e98eda1c7a5bda8448b35b3796b136a4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ActiverEcrans
+  cameraChambre: {fileID: 0}
+  cameraCorridor: {fileID: 0}
+  dureeIdentification: 4
+  tailleApercus: {x: 640, y: 360}
 --- !u!114 &1197051983
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3834,6 +3838,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PanneauOperateur
   simulationClavier: 1
   vitessePoignee: 1.5
+  pasPoignee: 0.25
 --- !u!114 &1197051984
 MonoBehaviour:
   m_ObjectHideFlags: 0
