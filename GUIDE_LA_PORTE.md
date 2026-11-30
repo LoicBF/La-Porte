@@ -11,9 +11,9 @@ La scène `Couloir` est **déjà installée** (objet `Jeu` + placeholders de tes
 
 1. Ouvrir `Assets/Scenes/Couloir.unity`.
 2. Play.
-3. **F1** : le panneau opérateur apparaît (sur le *Display 1* de la fenêtre Game).
+3. Le panneau opérateur est **toujours affiché sur l'écran debug** (*Display 3* de la fenêtre Game). **Ctrl + O** (ou F1) l'affiche aussi sur l'écran de la chambre (*Display 1*).
 
-Dans l'éditeur, choisir *Display 1* (la pièce) ou *Display 2* (le corridor) en haut de la fenêtre Game.
+Dans l'éditeur, choisir *Display 1* (la pièce), *Display 2* (le corridor) ou *Display 3* (le debug) en haut de la fenêtre Game. Pour tout voir en même temps : clic droit sur l'onglet Game → *Add Tab → Game*, une fenêtre Game par écran. Pour l'exposition (3 vrais écrans), voir la section 7.
 
 ### Installer dans une autre scène (seulement si on repart de zéro)
 
@@ -50,8 +50,8 @@ Light (la lampe sur pied)           LampeSurPied
 Point Light (7)          LumiereInterrupteur (Inverser coché)
 Étincelles de la prise   Particle System + EtincellesPrise (devant « Outlet »)
 Reflet (Key)             RefletIndice : le petit reflet qui flashe sur la clé (suit « Key »)
-Room Camera              Display 1 : la pièce (VISITEUR)
-Corridor Camera          Display 2 : le corridor (LOCATAIRE)
+Room Camera              la pièce (VISITEUR) : Display 1 dans la scène, l'écran choisi quand le jeu roule (section 7)
+Corridor Camera          le corridor (LOCATAIRE) : Display 2 dans la scène, l'écran choisi quand le jeu roule (section 7)
 Placeholders (à remplacer)          bips seulement (plus de texte : menu « Retirer les textes placeholder »)
 Head_01 à Head_05        les 5 têtes : 2 tombent au hasard à chaque partie (TetesQuiTombent)
 Journaux qui tombent     les 5 journaux de la bibliothèque (une affiche par tête) + 2 arrivées sur la table (JournauxQuiTombent)
@@ -100,7 +100,7 @@ Réglages sur `Reflet (Key)` :
 | Taille Etoile | La taille de l'étoile en mètres (0,35 par défaut) |
 | Couleur / Brillance | La couleur, et à quel point elle éclate (5 par défaut, jusqu'à 10) |
 
-**Tester** : Play, **Page Down** (passe l'écran titre), regarder *Display 1* : premier flash après 1,5 s. Pour un flash tout de suite : clic droit sur le titre du composant → **Flasher maintenant**.
+**Tester** : Play, **Ctrl + N** ou Page Down (passe l'écran titre), regarder *Display 1* : premier flash après 1,5 s. Pour un flash tout de suite : clic droit sur le titre du composant → **Flasher maintenant**.
 
 ---
 
@@ -108,7 +108,7 @@ Réglages sur `Reflet (Key)` :
 
 | # | Étape | Ce qui se passe | On passe à la suite quand… | Si l'opérateur saute l'étape |
 |---|---|---|---|---|
-| 0 | Attente des joueurs | Tout est remis à neuf. **Écran titre** sur les deux écrans (voir plus bas). **Les objets sont en pause** jusqu'à la fin du fondu : rien ne change dans le décor, aucun son d'objet. | Le locataire **bascule l'interrupteur** et le visiteur **sonne**, **en même temps** (moins de 1,5 s d'écart, peu importe qui commence). Ou Page Down. Les deux écrans font alors un fondu vers la scène. | — |
+| 0 | Attente des joueurs | Tout est remis à neuf. **Écran titre** sur les deux écrans (voir plus bas). **Les objets sont en pause** jusqu'à la fin du fondu : rien ne change dans le décor, aucun son d'objet. | Le locataire **bascule l'interrupteur** et le visiteur **sonne**, **en même temps** (moins de 1,5 s d'écart, peu importe qui commence). Ou Ctrl + N (Page Down). Les deux écrans font alors un fondu vers la scène. | — |
 | 1 | Énigme des couleurs | **Locataire** : interrupteur → révèle l'ordre des couleurs et allume la lampe; poignée → promène la zone éclairée pour voir chaque couleur. **Visiteur** : heurtoir → couleur suivante; sonnette → sélectionne la couleur affichée (seulement si la lampe est allumée). | Les 3 couleurs sont sélectionnées dans l'ordre : **Bleu → Vert → Rouge**. | Rien à remettre |
 | 2 | Indices | Timeline `Indices` (2,1 s) : le jeu passe en **mode lumières** et y reste (plafond allumé, lampe éteinte, corridor en blanc), même si l'interrupteur est encore levé; **2 têtes choisies au hasard** parmi les 5 tombent de la ventilation du corridor, l'une après l'autre, dans un ordre au hasard, et restent pendues à une corde élastique (le heurtoir les fait bouger); **en même temps**, le journal de chaque tête tombe de la bibliothèque sur la table de la pièce (JournauxQuiTombent). | La Timeline est finie | La Timeline est mise à sa dernière image (têtes pendues, journaux sur la table) |
 | 3 | Code du numpad | Le locataire décrit les têtes, dans l'ordre où elles sont tombées. Le visiteur trouve leurs numéros sur les journaux tombés : à la lumière il reconnaît les visages, dans le noir (interrupteur levé) il lit le numéro phosphorescent peint sur chaque visage. Il entre le code. **Le code change à chaque partie** : Unity l'envoie à TouchDesigner, qui le vérifie. Aucun texte n'est affiché : seulement des bips (bon / mauvais code). | TouchDesigner envoie « bon code » | Rien à remettre |
@@ -120,7 +120,7 @@ Réglages sur `Reflet (Key)` :
 - **Les objets sont en pause** tant que l'écran titre est là, **fondu compris** (jusqu'à ce que la scène soit entièrement visible) : l'interrupteur ne change pas les lumières ni la lampe, la sonnette ne fait pas d'étincelles, le heurtoir ne fait pas trembler la lampe, la poignée et le numpad ne font rien, et **aucun son d'objet** ne joue (les ambiances continuent). Les joueurs découvrent donc toujours la scène dans son état de départ : **mode lumières**, lampe éteinte, poignée droite. La bascule de l'interrupteur faite pour démarrer ne compte pas : la **prochaine** bascule passera en mode couleurs.
 - **Un seul joueur agit** : le logo fait un battement plus fort (« ça a compté, il manque l'autre »).
 - **Les deux ensemble** : les deux écrans font un **fondu** de 2,5 s vers la scène, et l'étape 1 commence. Les objets se réveillent à la fin du fondu.
-- **Page Down** : même fondu. **Sauter directement à une autre étape** (liste du F1, F5 sur une autre étape) : pas d'écran titre.
+- **Ctrl + N** (Page Down) : même fondu. **Sauter directement à une autre étape** (liste du panneau, Ctrl + E sur une autre étape) : pas d'écran titre.
 - Il revient tout seul à chaque retour au début (fin de l'expérience, Ctrl+R, retour automatique).
 - Au clavier : **L** puis **S** (moins de 1,5 s entre les deux).
 
@@ -130,7 +130,7 @@ Réglages sur `Jeu → 0 - Attente des joueurs` :
 
 | Réglage | Effet |
 |---|---|
-| Demarrer Au Premier Contact | Décoché : seul l'opérateur peut démarrer (Page Down) |
+| Demarrer Au Premier Contact | Décoché : seul l'opérateur peut démarrer (Ctrl + N ou Page Down) |
 | Fenetre Secondes | L'écart maximum entre l'interrupteur et la sonnette pour que ça compte « en même temps » (1,5 s) |
 | Afficher Ecran Titre | Décoché : pas d'écran titre ni de pause (la scène est visible pendant l'attente et les objets y réagissent; au démarrage, le jeu revient en mode lumières) |
 | Ecran Titre → Logo / Taille Logo | Le logo, et sa hauteur en % de l'écran |
@@ -140,7 +140,7 @@ Réglages sur `Jeu → 0 - Attente des joueurs` :
 | Ecran Titre → Double Battement | Décoché : un seul gonflement doux au lieu du « boum-boum » |
 | Ecran Titre → Duree Fondu | La durée du fondu vers la scène (secondes) |
 
-L'écran titre est créé par le script (`EcranTitre`) : **il n'y a rien à mettre dans la scène**. Il se dessine par-dessus les deux caméras (un Canvas par Display). Le panneau F1 reste visible par-dessus, et dit « Objets en pause » pendant la pause. La pause est dans `Capteurs` (`Capteurs.EnPause`) : un nouveau script d'objet qui écoute `Capteurs` est donc en pause tout seul.
+L'écran titre est créé par le script (`EcranTitre`) : **il n'y a rien à mettre dans la scène**. Il se dessine par-dessus les deux caméras des joueurs (un Canvas par écran, jamais sur l'écran debug), et suit les écrans si on les change (section 7). Le panneau opérateur dit « Objets en pause » pendant la pause. La pause est dans `Capteurs` (`Capteurs.EnPause`) : un nouveau script d'objet qui écoute `Capteurs` est donc en pause tout seul.
 
 ### Détails de l'énigme des couleurs (étape 1)
 
@@ -158,7 +158,7 @@ L'écran titre est créé par le script (`EcranTitre`) : **il n'y a rien à mett
 
 ### Recommencer
 
-« Recommencer » = **la scène est rechargée et TOUT est remis à zéro**, y compris l'interrupteur (**mode lumières** : lampe éteinte, même si l'interrupteur physique est resté levé) et la poignée (droite). C'est le cas peu importe comment on revient à l'étape 0 : Ctrl+R, bouton, fin de l'expérience, retour automatique, ou Page Up depuis l'étape 1.
+« Recommencer » = **la scène est rechargée et TOUT est remis à zéro**, y compris l'interrupteur (**mode lumières** : lampe éteinte, même si l'interrupteur physique est resté levé) et la poignée (droite). C'est le cas peu importe comment on revient à l'étape 0 : Ctrl+R, bouton, fin de l'expérience, retour automatique, ou Ctrl + P (Page Up) depuis l'étape 1.
 
 Aller directement à une autre étape (ou la rejouer) = recharger la scène, appliquer l'état final des étapes d'avant (ex. : têtes déjà tombées), puis démarrer l'étape choisie. Là, l'interrupteur et la poignée **gardent** leur état.
 
@@ -175,7 +175,7 @@ Aller directement à une autre étape (ou la rejouer) = recharger la scène, app
 | Têtes (*Tetes*) et leur numéro | Moustachu **4**, Chauve **7**, Afro **2**, Lunettes **9**, Rousse **5** |
 | Code du numpad | Les numéros des 3 têtes tombées, **dans l'ordre de chute**. Ex. : Lunettes → Afro → Moustachu = `924` |
 
-**Le code change à chaque partie**, parce que les têtes sont tirées au hasard à chaque chargement de la scène (recommencer, rejouer une étape ou sauter à une étape = nouvelles têtes, nouveau code). Le code de la partie est affiché dans le panneau F1 (étape 3) et dans la Console.
+**Le code change à chaque partie**, parce que les têtes sont tirées au hasard à chaque chargement de la scène (recommencer, rejouer une étape ou sauter à une étape = nouvelles têtes, nouveau code). Le code de la partie est affiché dans le panneau opérateur (étape 3) et dans la Console.
 
 **C'est toujours TouchDesigner qui vérifie le code**, mais il le reçoit maintenant de Unity sur `/code_attendu` (voir section 5). Les numéros des têtes ne changent pas : le vrai journal peut donc être une image fixe.
 
@@ -183,7 +183,7 @@ Aller directement à une autre étape (ou la rejouer) = recharger la scène, app
 
 ## 5. Contrat OSC (pour l'équipe TouchDesigner)
 
-Unity écoute sur le **port 7000**. L'IP exacte de l'ordi est affichée dans le panneau F1.
+Unity écoute sur le **port 7000**. L'IP exacte de l'ordi est affichée dans le panneau opérateur (moniteur OSC).
 Les valeurs peuvent être des float, des int, des booléens ou du texte (« 1 »).
 
 | Objet | Adresse | Valeur | À noter |
@@ -202,42 +202,84 @@ Les adresses, les anti-rebonds et le seuil de bruit de la poignée se changent d
 
 ## 6. Fiche opérateur (à imprimer et coller à côté du clavier)
 
-| Touche | Action |
-|---|---|
-| **F1** | Ouvrir / fermer le panneau (et la souris dans le build) |
-| **Page Down** | Étape suivante (force la réussite) |
-| **Page Up** | Étape précédente |
-| **F5** | Rejouer l'étape en cours depuis son début |
-| **Ctrl + R** | Recommencer toute l'expérience |
-| **S** | Simuler la sonnette |
-| **H** | Simuler le heurtoir |
-| **L** | Basculer l'interrupteur (mode lumières ↔ mode couleurs) |
-| **L** puis **S** | Démarrer l'expérience depuis l'écran titre (interrupteur + sonnette ensemble) |
-| **← →** | Tourner la poignée |
-| **B** | Simuler un bon code au numpad |
-| **M** | Simuler un mauvais code au numpad |
+Le clavier de l'opérateur est celui de l'**iPad** (Magic Keyboard, en Sidecar) : il n'a **pas de touches F ni de Page Up / Down**, et **Cmd** est gardé par l'iPad (Cmd+Tab change d'app sur l'iPad, pas sur le Mac). Tout se fait donc avec **control**. Les touches F marchent encore avec un clavier de Mac.
 
-**Toutes les touches marchent, panneau F1 ouvert OU fermé.** Pour couper les touches de simulation (S, H, L, ← →, B, M), décocher *Simulation Clavier* sur `Jeu → PanneauOperateur`. F1, Page Up/Down, F5 et Ctrl+R marchent toujours.
+| Clavier de l'iPad | Clavier du Mac | Action |
+|---|---|---|
+| **Ctrl + N** | Page Down | Étape suivante (force la réussite) |
+| **Ctrl + P** | Page Up | Étape précédente |
+| **Ctrl + E** | F5 | Rejouer l'étape en cours depuis son début |
+| **Ctrl + R** | Ctrl + R | Recommencer toute l'expérience |
+| **Ctrl + O** | F1 | Ouvrir / fermer le panneau **sur l'écran de la chambre**. Sur l'écran debug (iPad), il est toujours là |
+| **Ctrl + Q** (2 fois) | Ctrl + Q (2 fois) | **Quitter le jeu.** 1re fois : le bouton Quitter devient « Confirmer »; 2e fois dans les 3 s : le jeu se ferme (dans l'éditeur : arrête le Play). Aussi le bouton rouge **QUITTER LE JEU** du panneau (2 clics) |
+| **Ctrl + I** | F2 | Identifier les écrans : gros numéro + rôle sur chaque écran, 4 s |
+| **Ctrl + X** | F3 | Échanger les écrans de la chambre et du corridor |
+| **Ctrl + D** | F4 | Envoyer le debug à l'écran suivant |
+| **Ctrl + A** | F6 | Aperçus en direct de la chambre et du corridor sur le debug : oui / non |
+| **Ctrl + 0** | Ctrl + 0 | Écrans par défaut : chambre 1, corridor 2, debug 3 |
+| **S** | S | Simuler la sonnette |
+| **H** | H | Simuler le heurtoir |
+| **L** | L | Basculer l'interrupteur (mode lumières ↔ mode couleurs) |
+| **L** puis **S** | L puis S | Démarrer l'expérience depuis l'écran titre (interrupteur + sonnette ensemble) |
+| **← →** | ← → | Tourner la poignée |
+| **B** | B | Simuler un bon code au numpad |
+| **M** | M | Simuler un mauvais code au numpad |
 
-Dans le panneau F1 :
+**Ne pas utiliser Ctrl + les flèches** : macOS s'en sert pour changer de bureau (Spaces). Le build Unity doit être l'app active sur le Mac pour recevoir les touches : cliquer une fois dedans avec le trackpad de l'iPad au besoin.
+
+**Toutes les touches marchent, panneau ouvert OU fermé.** Pour couper les touches de simulation (S, H, L, ← →, B, M), décocher *Simulation Clavier* sur `Jeu → PanneauOperateur`. Les raccourcis avec Control (et les touches F) marchent toujours. Quand **control** est enfoncé, les lettres ne simulent **pas** les capteurs (Ctrl + une lettre = un raccourci de l'opérateur).
+
+> Sur un clavier de Mac, les touches F1 à F6 s'utilisent avec **fn** (fn + F1…), sauf si l'option « Utiliser les touches F1, F2, etc. comme touches de fonction standard » est cochée dans Réglages Système → Clavier.
+
+Dans le panneau (écran debug, ou Ctrl + O) :
 
 - boutons Précédente / Rejouer l'étape / Suivante / Recommencer toute l'expérience;
 - la liste des étapes : un clic pour y aller directement;
 - l'étape en cours : depuis combien de temps, sa note, et sa progression (solution des couleurs, état de la lampe, code attendu, mauvais essais, temps de la Timeline, compte à rebours de la fin);
 - des boutons pour simuler les capteurs, et un curseur pour la poignée;
 - **Test des enceintes** : « Bip CHAMBRE » / « Bip CORRIDOR » joue 3 bips dans une seule pièce (pour vérifier le câblage);
-- le **moniteur OSC** : chaque adresse reçue, sa valeur et il y a combien de temps. Vert = reçu il y a moins de 2 s. Si rien n'arrive, le problème est côté TouchDesigner, Arduino ou réseau, pas dans Unity.
+- le **moniteur OSC** : chaque adresse reçue, sa valeur et il y a combien de temps. Vert = reçu il y a moins de 2 s. Si rien n'arrive, le problème est côté TouchDesigner, Arduino ou réseau, pas dans Unity;
+- **Écrans** : quel écran affiche quoi, et les boutons Identifier (Ctrl+I), Chambre ↔ Corridor (Ctrl+X), Debug → écran suivant (Ctrl+D), Par défaut (Ctrl+0), Aperçus (Ctrl+A);
+- sur l'écran debug seulement : les **aperçus en direct** de la chambre et du corridor (ce que voient les joueurs).
+
+Le panneau est fait de Canvas (comme l'écran titre) : il est créé par le script, il n'y a rien à mettre dans la scène. Le clavier marche toujours. **La souris est toujours visible**, aussi dans le build : on peut cliquer sur les boutons avec le trackpad de l'iPad (à tester : macOS doit laisser Unity recevoir les clics sur cet écran). Attention : si on la promène sur l'écran d'une pièce, les joueurs la voient. Le doigt sur l'écran de l'iPad ne clique pas dans Unity.
 
 ---
 
 ## 7. Les écrans et le son
 
-| Écran | Caméra | Qui le voit |
-|---|---|---|
-| Display 1 | `Room Camera` | Le **visiteur** (la pièce). Le panneau F1 s'affiche ici. |
-| Display 2 | `Corridor Camera` | Le **locataire** (le corridor) |
+| Rôle | Ce qui s'affiche | Qui le voit | Écran par défaut |
+|---|---|---|---|
+| **Chambre** | `Room Camera` | Le **visiteur** (la pièce). Le panneau s'y affiche aussi avec Ctrl + O. | écran 1 |
+| **Corridor** | `Corridor Camera` | Le **locataire** (le corridor) | écran 2 |
+| **Debug** | Le panneau opérateur, **toujours ouvert**, et les aperçus | L'opérateur (l'**iPad**) | écran 3 |
 
-Dans le build, `ActiverEcrans` allume le 2e écran au démarrage. Le build s'ouvre en plein écran et continue de tourner même si la fenêtre n'a pas le focus.
+`Jeu → ActiverEcrans` allume les écrans et y envoie les caméras au démarrage. Le build s'ouvre en plein écran et continue de tourner même si la fenêtre n'a pas le focus.
+
+**La scène n'est jamais modifiée** : `Room Camera` reste sur le Display 1 et `Corridor Camera` sur le Display 2 (les menus « La Porte → … » s'en servent). Les caméras changent d'écran seulement quand le jeu roule.
+
+### Installer les 3 écrans (exposition)
+
+Le MacBook est **fermé** : macOS voit les 2 écrans des pièces et l'iPad.
+
+1. **Avant de lancer le build** : brancher les 2 écrans, puis connecter l'iPad (Centre de contrôle → Recopie de l'écran → l'iPad, en mode **écran séparé**, pas en recopie). Unity compte les écrans au lancement seulement : un écran branché après ne sera pas vu, il faut relancer le build.
+2. Lancer le build.
+3. **Ctrl + I** : chaque écran affiche son numéro et son rôle pendant 4 s.
+4. Pas au bon endroit?
+   - **Ctrl + D** : le debug passe à l'écran suivant (l'écran qui y était prend l'ancienne place du debug). Appuyer jusqu'à ce que le debug soit sur l'iPad;
+   - **Ctrl + X** : la chambre et le corridor échangent leurs écrans;
+   - **Ctrl + 0** : retour à chambre 1, corridor 2, debug 3.
+
+   Chaque changement réaffiche les numéros (comme Ctrl + I).
+5. C'est tout : **le choix est retenu** pour les prochains lancements (si macOS ne renumérote pas les écrans).
+
+macOS numérote les écrans lui-même : l'écran principal (celui avec la barre de menus, à choisir dans Réglages Système → Moniteurs) est l'écran 1. L'ordre peut changer quand on rebranche un écran ou l'iPad : dans ce cas, refaire Ctrl + I, Ctrl + D et Ctrl + X.
+
+**Moins de 3 écrans** (ex. : l'iPad n'est pas connecté) : pas d'écran debug; le panneau revient sur l'écran de la chambre avec Ctrl + O (ou F1), comme avant. Le choix retenu pour l'iPad est gardé pour la prochaine fois.
+
+**Les aperçus** (Ctrl + A, ou le bouton dans le panneau) : deux petites caméras copient la `Room Camera` et la `Corridor Camera` et affichent ce que voient les joueurs sur le debug. Elles font travailler l'ordi un peu plus : les couper (Ctrl + A) si le jeu ralentit. Leur taille se règle sur `Jeu → ActiverEcrans → Taille Apercus`. Le choix (oui / non) est retenu.
+
+> **Si un écran reste noir ou qu'une fenêtre passe derrière les autres :** dans Réglages Système → Bureau et Dock, vérifier que « Les écrans disposent de Spaces distincts » est coché, puis relancer le build.
 
 > **À savoir :** la pièce est filmée par `Room Camera` (dans la scène). `Couloir.fbx` n'importe plus de caméra de Blender (voir section 10).
 
@@ -366,7 +408,7 @@ public class EtapeExemple : Etape
     protected override void Entrer()             { JouerSon(voix); }
     public override void QuandSonnette()         { Terminer(); }   // → étape suivante
     public override void AppliquerEtatFinal()    { /* état du monde si on saute l'étape */ }
-    public override string InfoOperateur()       => "Texte affiché dans le panneau F1";
+    public override string InfoOperateur()       => "Texte affiché dans le panneau opérateur";
 }
 ```
 
@@ -479,3 +521,5 @@ vent animée, étincelles, sons…), remesure les journaux, cherche les référe
 - [ ] Une **serrure électrique**? Si oui, donner l'adresse OSC.
 - [x] L'**écran titre** (logo qui bat, interrupteur + sonnette ensemble pour commencer, fondu sur les deux écrans).
 - [ ] Le **logo** : le mettre dans `Assets/Resources/Logo.png` (pour l'instant, l'écran titre affiche « LA PORTE » en texte).
+- [x] **3 écrans** : chambre, corridor et debug (l'iPad), le panneau toujours ouvert sur le debug, les écrans choisis avec Ctrl + I / D / X et retenus (section 7). Tout se fait au clavier de l'iPad (control), sans touches F.
+- [ ] Tester les **3 écrans sur le Mac de l'exposition** (build, MacBook fermé, iPad en Sidecar) : section 7, « Installer les 3 écrans ».
