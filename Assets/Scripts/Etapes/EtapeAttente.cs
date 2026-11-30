@@ -15,7 +15,7 @@ using UnityEngine;
 public class EtapeAttente : Etape
 {
     [Tooltip("Coché : les joueurs démarrent avec l'interrupteur + la sonnette en même temps.\n" +
-             "Décoché : seul l'opérateur peut démarrer (Page Down).")]
+             "Décoché : seul l'opérateur peut démarrer (Ctrl+N ou Page Down).")]
     public bool demarrerAuPremierContact = true;
 
     [Tooltip("Écart maximum (secondes) entre la bascule de l'interrupteur et le coup de sonnette pour que ça compte « en même temps ».")]
@@ -109,10 +109,10 @@ public class EtapeAttente : Etape
     {
         string pause = Capteurs.EnPause ? "\nObjets en pause (écran titre) : ni lumières ni sons d'objets." : "";
 
-        if (!demarrerAuPremierContact) return "En attente des joueurs : appuyer sur Page Down pour démarrer." + pause;
+        if (!demarrerAuPremierContact) return "En attente des joueurs : appuyer sur Ctrl+N (ou Page Down) pour démarrer." + pause;
 
         return "En attente des joueurs : interrupteur ET sonnette à moins de " +
-               $"{fenetreSecondes:0.#} s d'écart (L puis S au clavier), ou Page Down.\n" +
+               $"{fenetreSecondes:0.#} s d'écart (L puis S au clavier), ou Ctrl+N (Page Down).\n" +
                $"Interrupteur : {Depuis(heureInterrupteur)} · Sonnette : {Depuis(heureSonnette)}" + pause;
     }
 

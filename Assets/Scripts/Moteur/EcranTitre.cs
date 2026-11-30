@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// L'écran titre, sur LES DEUX écrans en même temps (Display 1 = la pièce, Display 2 = le corridor) :
+/// L'écran titre, sur LES DEUX écrans des joueurs en même temps (la chambre et le corridor, voir ActiverEcrans) :
 /// fond noir, le logo qui bat lentement comme un cœur (boum-boum... boum-boum...) et un petit texte.
 ///
 /// Créé par l'étape « 0 - Attente des joueurs » (EtapeAttente) : on n'a rien à mettre dans la scène.
@@ -10,6 +10,9 @@ using UnityEngine.UI;
 ///
 /// Tant qu'il existe (fondu compris), les capteurs sont EN PAUSE (Capteurs.EnPause) : rien ne change dans le décor
 /// et aucun son d'objet ne joue. Les joueurs découvrent donc la scène dans son état de départ.
+///
+/// Il n'est jamais sur l'écran debug (l'iPad). Si on change les écrans pendant qu'il est affiché (Ctrl+X, Ctrl+D, Ctrl+0),
+/// il suit tout seul.
 /// </summary>
 public class EcranTitre : MonoBehaviour
 {
@@ -51,6 +54,7 @@ public class EcranTitre : MonoBehaviour
     public static bool EstAffiche { get; private set; }
 
     Reglages reglages;
+    readonly Canvas[] canvases = new Canvas[2];   // 0 = chambre, 1 = corridor
     readonly CanvasGroup[] groupes = new CanvasGroup[2];
     readonly RectTransform[] logos = new RectTransform[2];
 
@@ -75,7 +79,7 @@ public class EcranTitre : MonoBehaviour
         coup = 1f;
     }
 
-    /// <summary>Fondu vers la scène sur les deux écrans, puis l'écran titre se détruit.</summary>
+    /// <summary>Fondu vers la scène sur les deux écrans des joueurs, puis l'écran titre se détruit.</summary>
     public void Disparaitre()
     {
         if (debutFondu < 0f) debutFondu = Time.unscaledTime;
@@ -92,16 +96,16 @@ public class EcranTitre : MonoBehaviour
         Texture2D logo = reglages.logo != null ? reglages.logo : Resources.Load<Texture2D>("Logo");
         Font police = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        // Display 1 (la pièce, visiteur) et Display 2 (le corridor, locataire).
+        // L'écran de la chambre (visiteur) et celui du corridor (locataire).
         for (int ecran = 0; ecran < 2; ecran++)
         {
-            var canvasObjet = new GameObject(ecran == 0 ? "Display 1 (pièce)" : "Display 2 (corridor)");
+            var canvasObjet = new GameObject(ecran == 0 ? "Écran de la chambre" : "Écran du corridor");
             canvasObjet.transform.SetParent(transform, false);
 
             var canvas = canvasObjet.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.targetDisplay = ecran;
-            canvas.sortingOrder = 1000;   // par-dessus tout le reste
+            canvas.sortingOrder = 1000;   // par-dessus la scène (le panneau opérateur est à 2000)
+            canvases[ecran] = canvas;
 
             var echelle = canvasObjet.AddComponent<CanvasScaler>();
             echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -148,6 +152,16 @@ public class EcranTitre : MonoBehaviour
             zone.sizeDelta = new Vector2(1400f, 200f);
             zone.anchoredPosition = new Vector2(0f, 90f);
         }
+
+        SuivreEcrans();
+        ActiverEcrans.Change += SuivreEcrans;
+    }
+
+    /// <summary>Met chaque Canvas sur l'écran de sa pièce (choisi dans ActiverEcrans).</summary>
+    void SuivreEcrans()
+    {
+        if (canvases[0] != null) canvases[0].targetDisplay = ActiverEcrans.Ecran(ActiverEcrans.Role.Chambre);
+        if (canvases[1] != null) canvases[1].targetDisplay = ActiverEcrans.Ecran(ActiverEcrans.Role.Corridor);
     }
 
     void Update()
@@ -177,6 +191,8 @@ public class EcranTitre : MonoBehaviour
 
     void OnDestroy()
     {
+        ActiverEcrans.Change -= SuivreEcrans;
+
         // Fin du fondu (la scène est entièrement visible) ou scène rechargée : les objets réagissent de nouveau.
         EstAffiche = false;
         Capteurs.MettreEnPause(false);
