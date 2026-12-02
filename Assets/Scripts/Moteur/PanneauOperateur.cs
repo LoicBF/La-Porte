@@ -23,7 +23,10 @@ using UnityEngine.UI;
 ///   Ctrl + E       F5          rejouer l'étape actuelle depuis son début
 ///   Ctrl + R       Ctrl + R    recommencer toute l'expérience
 ///   Ctrl + O       F1          panneau sur l'écran de la chambre : ouvrir / fermer
+///   Ctrl + T       F9          la liste de TOUTES les touches (aussi le bouton en haut à droite; Échap la ferme)
 ///   Ctrl + Q       Ctrl + Q    QUITTER le jeu (appuyer 2 fois en moins de 3 s; dans l'éditeur : arrête le Play)
+///   Ctrl + M       F7          le monstre avance tout de suite (avant l'intro : l'intro tout de suite)
+///   Ctrl + J       F8          temps fini tout de suite : jumpscare, puis on recommence
 ///
 /// La souris est TOUJOURS visible (aussi dans le build), pour cliquer sur le panneau avec le trackpad de l'iPad.
 ///
@@ -51,6 +54,10 @@ public class PanneauOperateur : MonoBehaviour
     public float pasPoignee = 0.25f;
 
     static bool ouvert;   // « static » : le panneau de la chambre (Ctrl+O / F1) reste ouvert quand la scène se recharge
+    static bool touchesVisibles;   // la liste de toutes les touches (Ctrl+T / F9, ou le bouton « Toutes les touches »)
+
+    /// <summary>true quand le panneau est ouvert sur l'écran de la chambre (Ctrl+O / F1) : ActiverEcrans allume alors les aperçus.</summary>
+    public static bool OuvertSurLaChambre => ouvert;
     static float heureDemandeQuitter = -100f;   // Ctrl+Q / bouton Quitter : il faut confirmer dans les 3 s
     const float DelaiConfirmerQuitter = 3f;
     static Font police;
@@ -87,12 +94,18 @@ public class PanneauOperateur : MonoBehaviour
 
         // Chaque action : avec Control (clavier de l'iPad) OU sa touche F (clavier du Mac).
         if (Appui(clavier, ctrl, Key.O, Key.F1)) ouvert = !ouvert;
+        if (Appui(clavier, ctrl, Key.T, Key.F9)) BasculerTouches();
+        if (touchesVisibles && clavier.escapeKey.wasPressedThisFrame) touchesVisibles = false;
         if (ctrl && clavier.qKey.wasPressedThisFrame) Quitter();
 
         if (Appui(clavier, ctrl, Key.N, Key.PageDown)) jeu.Suivante();
         if (Appui(clavier, ctrl, Key.P, Key.PageUp)) jeu.Precedente();
         if (Appui(clavier, ctrl, Key.E, Key.F5)) jeu.RejouerEtape();
         if (ctrl && clavier.rKey.wasPressedThisFrame) jeu.Recommencer();
+
+        // Le monstre (MonstreDirecteur).
+        if (Appui(clavier, ctrl, Key.M, Key.F7)) MonstreDirecteur.AvancerMaintenant();
+        if (Appui(clavier, ctrl, Key.J, Key.F8)) MonstreDirecteur.TempsFiniMaintenant();
 
         // Les écrans (ActiverEcrans).
         if (Appui(clavier, ctrl, Key.I, Key.F2)) ActiverEcrans.Identifier();
@@ -134,6 +147,14 @@ public class PanneauOperateur : MonoBehaviour
     /// <summary>true pendant les 3 s où l'opérateur peut confirmer qu'il veut quitter.</summary>
     static bool QuitterEnAttente => Time.unscaledTime - heureDemandeQuitter < DelaiConfirmerQuitter;
 
+    /// <summary>Ctrl+T (F9) ou le bouton « Toutes les touches » : montre / cache la liste, par-dessus le panneau.</summary>
+    public static void BasculerTouches()
+    {
+        touchesVisibles = !touchesVisibles;
+        // Sans écran debug, la liste s'affiche sur le panneau de la chambre : on l'ouvre.
+        if (touchesVisibles && !ActiverEcrans.DebugDisponible) ouvert = true;
+    }
+
     void SimulerCapteurs(Keyboard clavier)
     {
         if (clavier.sKey.wasPressedThisFrame) Capteurs.DeclencherSonnette();
@@ -160,8 +181,8 @@ public class PanneauOperateur : MonoBehaviour
         if (police == null) police = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         CreerEventSystem();
 
-        vueDebug = new VuePanneau("Panneau opérateur — écran debug (créé par PanneauOperateur)", true, true, this, jeu);
-        vueF1 = new VuePanneau("Panneau opérateur — chambre, Ctrl+O (créé par PanneauOperateur)", false, false, this, jeu);
+        vueDebug = new VuePanneau("Panneau opérateur — écran debug (créé par PanneauOperateur)", true, this, jeu);
+        vueF1 = new VuePanneau("Panneau opérateur — chambre, Ctrl+O (créé par PanneauOperateur)", false, this, jeu);
     }
 
     void MettreAJourVues(GestionnaireEtapes jeu)
@@ -196,9 +217,11 @@ public class PanneauOperateur : MonoBehaviour
         readonly GameObject zoneApercus;
         readonly RawImage imageChambre, imageCorridor;
         readonly Text titreChambre, titreCorridor;
+        readonly GameObject zoneTouches;   // la liste de toutes les touches (Ctrl+T)
+        readonly Text ecransTouches;
         readonly StringBuilder tampon = new StringBuilder();
 
-        public VuePanneau(string nom, bool opaque, bool avecApercus, PanneauOperateur panneau, GestionnaireEtapes jeu)
+        public VuePanneau(string nom, bool opaque, PanneauOperateur panneau, GestionnaireEtapes jeu)
         {
             racine = new GameObject(nom);
             racine.SetActive(false);
@@ -207,13 +230,13 @@ public class PanneauOperateur : MonoBehaviour
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 2000;   // par-dessus l'écran titre (1000), sous l'identification des écrans (5000)
 
-            // Tout est placé comme sur un écran de 1280 de large, puis agrandi pour l'écran réel
-            // (sur l'iPad, plus haut qu'un écran 16:9 : le moniteur OSC prend la place en plus).
+            // Tout est placé comme sur un écran de 1280 × 720, puis agrandi pour l'écran réel SANS JAMAIS DÉPASSER (Expand) :
+            // sur un écran plus haut (l'iPad), le moniteur OSC prend la place en plus; sur un écran plus large
+            // (ex. : une fenêtre Game étirée dans l'éditeur), la colonne de droite s'élargit. Les aperçus restent visibles.
             var echelle = racine.AddComponent<CanvasScaler>();
             echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             echelle.referenceResolution = new Vector2(1280f, 720f);
-            echelle.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            echelle.matchWidthOrHeight = 0f;
+            echelle.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             racine.AddComponent<GraphicRaycaster>();
 
             var fond = Creer<Image>("Fond", racine.transform);
@@ -236,7 +259,8 @@ public class PanneauOperateur : MonoBehaviour
 
             Texte(gauche, "<b>LA PORTE — panneau opérateur</b>", 20, 28f);
             Texte(gauche, "Ctrl+N suivante · Ctrl+P précédente · Ctrl+E rejouer · Ctrl+R recommencer\n" +
-                          "Ctrl+O panneau sur la chambre · Ctrl+Q quitter · (clavier du Mac : PgDn, PgUp, F5, F1)", 12, 36f);
+                          "Ctrl+O panneau chambre · Ctrl+Q quitter · Ctrl+T toutes les touches\n" +
+                          "Monstre : Ctrl+M avancer · Ctrl+J temps fini (jumpscare)", 12, 52f);
 
             Transform ligne = Ligne(gauche, 34f);
             Bouton(ligne, "<< Précédente", () => Jeu()?.Precedente(), out _);
@@ -283,7 +307,11 @@ public class PanneauOperateur : MonoBehaviour
 
             // ---------- Colonne de droite : l'étape en cours, les capteurs, l'OSC, les aperçus ----------
 
-            etat = Texte(droite, "", 18, 28f);
+            Transform haut = Ligne(droite, 30f);
+            etat = Texte(haut, "", 18, 30f);
+            etat.alignment = TextAnchor.MiddleLeft;
+            etat.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            Largeur(Bouton(haut, "Toutes les touches  (Ctrl+T)", BasculerTouches, out _), 230f);
             infos = Texte(droite, "", 14, 110f);
 
             Texte(droite, "<b>Simuler les capteurs :</b>", 14, 22f);
@@ -312,14 +340,16 @@ public class PanneauOperateur : MonoBehaviour
 
             osc = Texte(droite, "", 13, -1f);   // prend toute la place qui reste
 
-            if (avecApercus)
-            {
-                RectTransform rangee = Ligne(droite, 228f);
-                rangee.GetComponent<HorizontalLayoutGroup>().spacing = 12f;
-                imageChambre = Apercu(rangee, out titreChambre);
-                imageCorridor = Apercu(rangee, out titreCorridor);
-                zoneApercus = rangee.gameObject;
-            }
+            // Les aperçus en direct, en bas à droite (dans les DEUX panneaux).
+            RectTransform rangee = Ligne(droite, 228f);
+            rangee.GetComponent<HorizontalLayoutGroup>().spacing = 12f;
+            imageChambre = Apercu(rangee, out titreChambre);
+            imageCorridor = Apercu(rangee, out titreCorridor);
+            zoneApercus = rangee.gameObject;
+
+            // La liste de toutes les touches (Ctrl+T) : créée en dernier, donc dessinée par-dessus tout le reste.
+            zoneTouches = ConstruireListeTouches(racine.transform, out ecransTouches);
+            zoneTouches.SetActive(false);
         }
 
         static GestionnaireEtapes Jeu() => GestionnaireEtapes.Instance;
@@ -343,6 +373,8 @@ public class PanneauOperateur : MonoBehaviour
                 tampon.Clear();
                 if (!string.IsNullOrEmpty(etape.note)) tampon.Append("<i>").Append(etape.note).Append("</i>\n");
                 tampon.Append(etape.InfoOperateur());
+                string monstre = MonstreDirecteur.InfoOperateur();
+                if (!string.IsNullOrEmpty(monstre)) tampon.Append("\n\n").Append(monstre);
                 Ecrire(infos, tampon.ToString());
             }
 
@@ -383,6 +415,10 @@ public class PanneauOperateur : MonoBehaviour
             Ecrire(texteQuitter, QuitterEnAttente
                 ? "<b>Confirmer : cliquer encore (ou Ctrl+Q) pour QUITTER</b>"
                 : "QUITTER LE JEU  (Ctrl+Q, 2 fois)");
+
+            // La liste de toutes les touches (Ctrl+T), par-dessus le panneau.
+            if (zoneTouches.activeSelf != touchesVisibles) zoneTouches.SetActive(touchesVisibles);
+            if (touchesVisibles) Ecrire(ecransTouches, "<b>Les écrans en ce moment :</b>   " + ActiverEcrans.Description().Replace("\n", "   "));
 
             // Les écrans et les aperçus.
             Ecrire(ecrans, ActiverEcrans.Description());
@@ -426,6 +462,97 @@ public class PanneauOperateur : MonoBehaviour
             taille.minHeight = 200f;
             taille.preferredHeight = 200f;
             return image;
+        }
+
+        /// <summary>
+        /// La liste de toutes les touches (Ctrl+T / F9, ou le bouton « Toutes les touches »), par-dessus tout le panneau.
+        /// À GARDER À JOUR avec LireClavier() et SimulerCapteurs() ci-dessus (et le guide, section 6).
+        /// </summary>
+        static GameObject ConstruireListeTouches(Transform parent, out Text ecransMaintenant)
+        {
+            var fond = Creer<Image>("Toutes les touches (Ctrl+T)", parent);
+            fond.color = new Color(0.04f, 0.04f, 0.06f, 0.98f);   // bloque aussi les clics vers les boutons du panneau dessous
+            Etirer(fond.rectTransform, 0f);
+
+            RectTransform contenu = CreerZone("Contenu", fond.transform);
+            Etirer(contenu, 18f);
+            var vertical = contenu.gameObject.AddComponent<VerticalLayoutGroup>();
+            vertical.spacing = 8f;
+            vertical.childControlWidth = true;
+            vertical.childControlHeight = true;
+            vertical.childForceExpandWidth = true;
+            vertical.childForceExpandHeight = false;
+
+            RectTransform haut = Ligne(contenu, 34f);
+            Text titre = Texte(haut, "<b>TOUTES LES TOUCHES</b>", 22, 34f);
+            titre.alignment = TextAnchor.MiddleLeft;
+            titre.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            Largeur(Bouton(haut, "Fermer  (Ctrl+T ou Échap)", BasculerTouches, out _), 240f);
+
+            Texte(contenu, "<b>Ctrl + une lettre</b> : le clavier de l'iPad (pas de touches F sur le Magic Keyboard).   " +
+                           "<color=#8c8c8c>En gris : la même chose sur le clavier du Mac.</color>   Dans l'éditeur, les deux marchent.", 14, 20f);
+
+            RectTransform deux = CreerZone("Deux colonnes", contenu);
+            var horizontal = deux.gameObject.AddComponent<HorizontalLayoutGroup>();
+            horizontal.spacing = 40f;
+            horizontal.childControlWidth = true;
+            horizontal.childControlHeight = true;
+            horizontal.childForceExpandWidth = true;
+            horizontal.childForceExpandHeight = true;
+            deux.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1f;
+
+            Transform gauche = Colonne("Gauche", deux, -1f);
+            TitreListe(gauche, "Les étapes");
+            Touche(gauche, "Ctrl+N", "PgDn", "Étape suivante (réussit l'étape en cours)");
+            Touche(gauche, "Ctrl+P", "PgUp", "Étape précédente");
+            Touche(gauche, "Ctrl+E", "F5", "Rejouer l'étape en cours depuis son début");
+            Touche(gauche, "Ctrl+R", "", "Recommencer toute l'expérience (écran titre)");
+            TitreListe(gauche, "Le monstre");
+            Touche(gauche, "Ctrl+M", "F7", "Il avance tout de suite (avant l'intro : l'intro)");
+            Touche(gauche, "Ctrl+J", "F8", "Temps fini : jumpscare, puis on recommence");
+            TitreListe(gauche, "Le panneau");
+            Touche(gauche, "Ctrl+O", "F1", "Le panneau sur l'écran de la chambre : ouvrir / fermer");
+            Touche(gauche, "Ctrl+T", "F9", "Cette liste : ouvrir / fermer (Échap la ferme aussi)");
+            Touche(gauche, "Ctrl+Q", "", "Quitter : 2 fois en moins de 3 s (éditeur : arrête le Play)");
+
+            Transform droite = Colonne("Droite", deux, -1f);
+            TitreListe(droite, "Les écrans");
+            Touche(droite, "Ctrl+I", "F2", "Identifier les écrans (numéro et rôle sur chacun)");
+            Touche(droite, "Ctrl+X", "F3", "Échanger chambre ↔ corridor");
+            Touche(droite, "Ctrl+D", "F4", "Écran debug → l'écran suivant");
+            Touche(droite, "Ctrl+A", "F6", "Aperçus en direct (chambre, corridor) : oui / non");
+            Touche(droite, "Ctrl+0", "", "Écrans par défaut : chambre 1, corridor 2, debug 3");
+            TitreListe(droite, "Simuler les capteurs   <size=13><color=#8c8c8c>SANS Control · panneau ouvert ou fermé</color></size>");
+            Touche(droite, "S", "", "Sonnette");
+            Touche(droite, "H", "", "Heurtoir");
+            Touche(droite, "L", "", "Interrupteur : mode lumières ↔ mode couleurs");
+            Touche(droite, "← →", "", "Poignée (garder la touche enfoncée)");
+            Touche(droite, "B", "", "Numpad : bon code");
+            Touche(droite, "M", "", "Numpad : mauvais code");
+
+            Texte(contenu, "<color=#8c8c8c>Simuler les capteurs : seulement si « Simulation Clavier » est coché (PanneauOperateur). " +
+                           "Pour l'exposition, le décocher si le clavier est à portée du public.</color>", 13, 18f);
+            ecransMaintenant = Texte(contenu, "", 14, 20f);
+            return fond.gameObject;
+        }
+
+        /// <summary>Un titre de la liste des touches.</summary>
+        static void TitreListe(Transform colonne, string titre)
+        {
+            Intervalle(colonne, 4f);
+            Texte(colonne, $"<color=#9fd0ff><b>{titre}</b></color>", 17, 24f);
+        }
+
+        /// <summary>Une ligne de la liste : la touche de l'iPad (Ctrl + lettre), celle du Mac en gris, puis ce qu'elle fait.</summary>
+        static void Touche(Transform colonne, string ipad, string mac, string quoi)
+        {
+            RectTransform ligne = Ligne(colonne, 24f);
+            string touches = $"<color=#ffd27a><b>{ipad}</b></color>";
+            if (!string.IsNullOrEmpty(mac)) touches += $"   <color=#8c8c8c>{mac}</color>";
+            Texte(ligne, touches, 15, 24f, 150f).alignment = TextAnchor.MiddleLeft;
+            Text texte = Texte(ligne, quoi, 15, 24f);
+            texte.alignment = TextAnchor.MiddleLeft;
+            texte.GetComponent<LayoutElement>().flexibleWidth = 1f;
         }
     }
 
@@ -504,6 +631,15 @@ public class PanneauOperateur : MonoBehaviour
         var element = CreerZone("Espace", parent).gameObject.AddComponent<LayoutElement>();
         element.minHeight = hauteur;
         element.preferredHeight = hauteur;
+    }
+
+    /// <summary>Donne une largeur fixe à un bouton (sinon les boutons d'une ligne se partagent la largeur).</summary>
+    static void Largeur(Component element, float largeur)
+    {
+        var taille = element.GetComponent<LayoutElement>();
+        taille.minWidth = largeur;
+        taille.preferredWidth = largeur;
+        taille.flexibleWidth = 0f;
     }
 
     /// <summary>Un texte. Hauteur ≤ 0 = prend toute la hauteur qui reste. Largeur ≤ 0 = toute la largeur.</summary>

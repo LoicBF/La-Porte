@@ -54,8 +54,16 @@ public class ConciergeFin : MonoBehaviour
     public float dureeDeposer = 2f;
 
     [Header("Sons (optionnels)")]
+    [Tooltip("Ancien : un son de marche en boucle. Les pas sont maintenant joués un par un par SonsDePas (sur ce même objet) : laisser vide.")]
     public AudioSource sonPas;
+    [Tooltip("Quand il attrape la clé (« cle-prendre »).")]
+    public AudioSource sonPrendreCle;
+    [Tooltip("Secondes de silence au début du fichier de « Son Prendre Cle » : le son part plus tôt pour que le bruit tombe pile quand la main touche la clé.")]
+    public float avanceSonPrendreCle = 0.29f;
+    [Tooltip("Quand il glisse la clé dans la fente de la porte (le même fichier « cle-prendre »).")]
     public AudioSource sonCleDansFente;
+    [Tooltip("Même chose que « Avance Son Prendre Cle », pour la clé dans la fente : le bruit tombe pile quand la main est dans la fente.")]
+    public float avanceSonCleDansFente = 0.29f;
 
     static readonly int Vitesse = Animator.StringToHash("Vitesse");
     static readonly int Prendre = Animator.StringToHash("Prendre");
@@ -101,6 +109,7 @@ public class ConciergeFin : MonoBehaviour
 
         // 2. Attrape la clé.
         animateur.SetTrigger(Prendre);
+        if (sonPrendreCle != null) sonPrendreCle.PlayDelayed(Mathf.Max(0f, momentMainSurCle - avanceSonPrendreCle));
         yield return new WaitForSeconds(momentMainSurCle);
         if (cle != null)
         {
@@ -114,9 +123,9 @@ public class ConciergeFin : MonoBehaviour
         yield return TournerVers(devantFente.forward);
 
         animateur.SetTrigger(Deposer);
+        if (sonCleDansFente != null) sonCleDansFente.PlayDelayed(Mathf.Max(0f, momentMainDansFente - avanceSonCleDansFente));
         yield return new WaitForSeconds(momentMainDansFente);
         if (cle != null) cle.Deposer();
-        if (sonCleDansFente != null) sonCleDansFente.Play();
         yield return new WaitForSeconds(dureeDeposer - momentMainDansFente);
 
         // 4. Repart par la gauche.

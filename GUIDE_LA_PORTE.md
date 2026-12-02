@@ -25,9 +25,11 @@ Dans l'éditeur, choisir *Display 1* (la pièce), *Display 2* (le corridor) ou *
 6. Menu **La Porte → Ajouter les étincelles à la prise** (voir section 3).
 7. Menu **La Porte → Brancher les sons** (voir section 7, « Le son »).
 8. Menu **La Porte → Ajouter le reflet sur la clé** (voir section 3, « Le reflet de la clé »).
-9. Ctrl+S.
+9. Menu **La Porte → Tableau phosphorescent** (voir section 3, « Le tableau phosphorescent »).
+9. Menu **La Porte → Brancher le fil de la lampe** (voir section 3, « Le fil de la lampe »).
+10. Ctrl+S.
 
-Ces menus ne font rien si la scène contient déjà ce qu'ils ajoutent (`Jeu`, `Placeholders (à remplacer)`, `EtincellesPrise`, le reflet de la clé).
+Ces menus ne font rien si la scène contient déjà ce qu'ils ajoutent (`Jeu`, `Placeholders (à remplacer)`, `EtincellesPrise`, le reflet de la clé). Le fil de la lampe, lui, demande d'abord s'il faut le refaire.
 
 ---
 
@@ -49,13 +51,15 @@ light rightside          CopyLightIntensity : copie l'intensité de light 3
 Light (la lampe sur pied)           LampeSurPied
 Point Light (7)          LumiereInterrupteur (Inverser coché)
 Étincelles de la prise   Particle System + EtincellesPrise (devant « Outlet »)
-Reflet (Key)             RefletIndice : le petit reflet qui flashe sur la clé (suit « Key »)
+Fil de la lampe          FilElectrique : le fil de la prise au pied de la lampe (son bout est un enfant de « Lamp »)
+Reflet (Clé du concierge) RefletIndice : le petit reflet qui flashe sur la clé pendue (suit « Clé du concierge »)
 Room Camera              la pièce (VISITEUR) : Display 1 dans la scène, l'écran choisi quand le jeu roule (section 7)
 Corridor Camera          le corridor (LOCATAIRE) : Display 2 dans la scène, l'écran choisi quand le jeu roule (section 7)
 Placeholders (à remplacer)          bips seulement (plus de texte : menu « Retirer les textes placeholder »)
 Head_01 à Head_05        les 5 têtes : 2 tombent au hasard à chaque partie (TetesQuiTombent)
-Journaux qui tombent     les 5 journaux de la bibliothèque (une affiche par tête) + 2 arrivées sur la table (JournauxQuiTombent)
+Journaux qui tombent     les 5 journaux de la bibliothèque (une affiche par tête) + 4 arrivées sur la table (JournauxQuiTombent)
 Sons                     ReglagesSons · SonsInteractions, avec un enfant par pièce : Chambre (gauche), Corridor (droite), Les deux
+Monstre                  MonstreDirecteur · PorteQuiSouvre : le monstre de Loïc (intro, avancées, victoire, jumpscare), section 4 « Le monstre »
 ```
 
 **L'ordre des enfants de `Jeu` = l'ordre de l'expérience.** Glisser pour réordonner, décocher une étape pour la retirer.
@@ -66,7 +70,7 @@ Sons                     ReglagesSons · SonsInteractions, avec un enfant par pi
 
 | | Rôle | Scripts |
 |---|---|---|
-| **Mécaniques** | Réagissent **toujours** aux objets, peu importe l'étape. | `LumieresCorridor`, `LampeSurPied`, `LumiereInterrupteur`, `JournalPersonnages`, `CopyLightIntensity`, `EtincellesPrise`, `SonsInteractions`, `AmbianceContinue`, `RefletIndice` |
+| **Mécaniques** | Réagissent **toujours** aux objets, peu importe l'étape. | `LumieresCorridor`, `LampeSurPied`, `LumiereInterrupteur`, `JournalPersonnages`, `CopyLightIntensity`, `EtincellesPrise`, `SonsInteractions`, `AmbianceContinue`, `RefletIndice`, `FilElectrique`, `LueurDansLeNoir` |
 | **Étapes** | Une seule active à la fois. Elles vérifient si l'énigme est réussie. | `EtapeAttente`, `EtapeEnigmeCouleurs`, `EtapeTimeline`, `EtapeCodeNumpad`, `EtapeFin` |
 
 Comme dans une escape room : les objets répondent tout le temps, et le « maître du jeu » (`GestionnaireEtapes`) surveille la progression. **Seule exception : l'écran titre** (étape 0, section 4) met les objets en pause jusqu'à ce que la scène soit entièrement visible.
@@ -76,20 +80,35 @@ Comme dans une escape room : les objets répondent tout le temps, et le « maît
 | Objet physique | Effet dans Unity |
 |---|---|
 | **Poignée** (locataire) | **Seulement quand l'interrupteur est allumé.** Au repos : la lumière du plafond la plus proche de la caméra du corridor est allumée. Tournée vers le haut **ou** vers le bas : la zone éclairée glisse vers le fond du corridor. `light lefside`, `light middle` et `light rightside` (juste au-dessus de la caméra) suivent l'intensité de `light 3`, la plus proche. **Interrupteur fermé** (tout le corridor allumé) : tourner la poignée fait **scintiller** les lumières à sa position, avec le même scintillement que la lampe sur pied. Ça montre au locataire que la poignée fait quelque chose (réglages *Scintillement* sur `Lights → LumieresCorridor`). |
-| **Interrupteur** (locataire) | **Fermé** : **toutes les lumières du corridor sont allumées**, en blanc. **Allumé** : le corridor s'assombrit et seule la zone de la poignée reste éclairée; `light 3`, `light 2`, `light 1` prennent les couleurs de la solution, dans l'ordre (Bleu, Vert, Rouge), les autres restent blanches. Le passage d'un mode à l'autre est progressif (*Vitesse* sur `Lights → LumieresCorridor`). La lampe sur pied s'allume. `Point Light (7)` s'éteint. **Fermé** : tout l'inverse (corridor tout allumé en blanc, lampe éteinte, `Point Light (7)` allumée). **Au début de l'étape 2**, le jeu passe tout seul en **mode lumières** (plafond de la pièce allumé, lampe éteinte, corridor en blanc) et **y reste** jusqu'à ce que quelqu'un bascule l'interrupteur. L'interrupteur physique est alors encore levé : à partir de là, **chaque bascule change de mode**, peu importe sa position (`Capteurs.ForcerModeLumieres`, case *Passer En Mode Lumieres* sur `2 - Indices`). Le corridor reste tout en blanc jusqu'à la fin. **À partir de l'étape 3**, une bascule passe en **mode couleurs** : `Point Light (7)` éteinte, lampe sur pied allumée, et les **chiffres phosphorescents** des journaux tombés brillent en vert. Une autre bascule revient en **mode lumières** : on voit les visages, les chiffres sont invisibles. |
+| **Interrupteur** (locataire) | **Fermé** : **toutes les lumières du corridor sont allumées**, en blanc. **Allumé** : le corridor s'assombrit et seule la zone de la poignée reste éclairée; `light 3`, `light 2`, `light 1` prennent les couleurs de la solution, dans l'ordre (Bleu, Vert, Rouge), les autres restent blanches. Pour des couleurs plus franches dans le corridor seulement (la lampe de la chambre garde celles de `ReglagesJeu`) : *Saturation Couleurs* (1 = telles quelles, 2 = deux fois plus saturées) et *Couleurs A Pleine Luminosite* sur `Lights → LumieresCorridor`. Le passage d'un mode à l'autre est progressif (*Vitesse* sur `Lights → LumieresCorridor`). La lampe sur pied s'allume. `Point Light (7)` s'éteint. **Fermé** : tout l'inverse (corridor tout allumé en blanc, lampe éteinte, `Point Light (7)` allumée). **Au début de l'étape 2**, le jeu passe tout seul en **mode lumières** (plafond de la pièce allumé, lampe éteinte, corridor en blanc) et **y reste** jusqu'à ce que quelqu'un bascule l'interrupteur. L'interrupteur physique est alors encore levé : à partir de là, **chaque bascule change de mode**, peu importe sa position (`Capteurs.ForcerModeLumieres`, case *Passer En Mode Lumieres* sur `2 - Indices`). Le corridor reste tout en blanc jusqu'à la fin. **À partir de l'étape 3**, une bascule passe en **mode couleurs** : `Point Light (7)` éteinte, lampe sur pied allumée, et les **chiffres phosphorescents** des journaux tombés brillent en vert. Une autre bascule revient en **mode lumières** : on voit les visages, les chiffres sont invisibles. |
 | **Heurtoir** (visiteur) | La lampe sur pied tremble (animation `Lamp_interact`). **Allumée** : elle passe à la couleur suivante (en boucle). **Éteinte** : elle tremble ET sa lumière scintille un instant, puis redevient éteinte (pour montrer qu'on peut interagir avec elle; décocher *Scintiller Si Eteinte* sur `LampeSurPied` pour qu'elle tremble seulement). |
 | **Sonnette** (visiteur) | **Lampe éteinte** : des **étincelles** sortent de la prise électrique (« Outlet »), à chaque coup. **Lampe allumée** : pas d'étincelles. À l'étape 1, elle sert aussi à sélectionner la couleur (lampe allumée). |
 
 La lampe sur pied commence sur la **première couleur qui ne fait pas partie de la solution** (avec les réglages actuels : Jaune). On ne peut donc pas réussir le 1er choix par hasard en sonnant tout de suite.
 
+### Le tableau phosphorescent
+
+Le tableau du corridor (matériau `Cadre.mat`) **brille seulement dans le noir**, comme de la peinture « glow in the dark » : la lampe, la flèche rouge et les 3 plafonniers peints (texture `Assets/Textures/Lamp-hint_Emission.png`). Quand une lumière l'éclaire, il n'a **aucune** lueur : on voit la peinture normale. Dans le noir, la lueur baisse doucement jusqu'à un minimum, et se recharge à la lumière.
+
+1. Menu **La Porte → Tableau phosphorescent**, puis Ctrl+S (crée l'objet `Tableau phosphorescent`, composant `LueurDansLeNoir`).
+2. **Régler le noir** : en Play, sélectionner `Tableau phosphorescent` et lire *Lumiere Mesuree* corridor allumé, puis corridor sombre. Mettre *Seuil Noir* un peu au-dessus de la valeur « sombre » et *Seuil Eclaire* un peu en dessous de la valeur « allumé ». Recopier les valeurs après le Play.
+
+| Réglage | Effet |
+|---|---|
+| Teinte / Intensite | La couleur de la lueur est l'**Emission Color de `Cadre.mat`** (le vert); *Teinte* la multiplie en plus (blanc = telle quelle). *Intensite* = la force dans le noir |
+| Seuil Noir / Seuil Eclaire | En dessous de *Seuil Noir* : lueur à fond. Au-dessus de *Seuil Eclaire* : aucune lueur. Entre les deux : fondu |
+| Lueur Minimum / Duree Declin / Duree Recharge | Comme les chiffres des journaux : la lueur baisse dans le noir, se recharge à la lumière |
+
+La lumière est mesurée au centre du tableau, à partir de toutes les lumières Point et Spot allumées assez proches (intensité, portée, distance), peu importe ce qui les allume. Les murs ne la bloquent pas.
+
 ### Le reflet de la clé
 
-Une **étoile lumineuse** flashe sur la clé (`Key`) pour attirer l'œil du visiteur, **sans fin** (elle attend seulement la fin de l'écran titre).
+Une **étoile lumineuse** flashe sur la **clé pendue à sa corde** (`Clé du concierge`, étape « 4 - Porte ouverte »). Elle flashe seulement quand la clé se voit : à partir de 1,5 s après sa chute, jusqu'à ce que le concierge l'attrape.
 
-1. Menu **La Porte → Ajouter le reflet sur la clé**, puis Ctrl+S.
-2. Déplacer l'objet `Reflet (Key)` à l'endroit voulu sur la clé (l'étoile jaune dans la vue Scene).
+1. Menu **La Porte → Ajouter le reflet sur la clé**, puis Ctrl+S. Le menu vise la clé pendue tout seul. S'il reste l'ancien reflet de la clé du décor (`Reflet (Key)`, qui suivait `Key`, cachée), il est **déplacé** sur la clé pendue avec ses réglages et renommé `Reflet (Clé du concierge)`.
+2. Au besoin, déplacer l'objet du reflet à l'endroit voulu sur la clé (l'étoile jaune dans la vue Scene; la clé est cachée en dehors du Play : l'afficher un instant pour viser, puis la recacher).
 
-Réglages sur `Reflet (Key)` :
+Réglages sur `Reflet (Clé du concierge)` :
 
 | Réglage | Effet |
 |---|---|
@@ -100,7 +119,29 @@ Réglages sur `Reflet (Key)` :
 | Taille Etoile | La taille de l'étoile en mètres (0,35 par défaut) |
 | Couleur / Brillance | La couleur, et à quel point elle éclate (5 par défaut, jusqu'à 10) |
 
-**Tester** : Play, **Ctrl + N** ou Page Down (passe l'écran titre), regarder *Display 1* : premier flash après 1,5 s. Pour un flash tout de suite : clic droit sur le titre du composant → **Flasher maintenant**.
+**Tester** : Play, aller à l'étape 4 (**Ctrl + N** / Page Down), regarder le corridor : premier flash 1,5 s après la chute de la clé. Pour un flash tout de suite : clic droit sur le titre du composant → **Flasher maintenant**.
+
+### Le fil de la lampe
+
+Un fil électrique relie la prise (`Outlet`) au pied de la lampe sur pied. La fiche est dans la prise du bas. Le fil descend devant la plinthe, puis fait une petite courbe sur le plancher et entre dans le pied de la lampe. Pas de modèle Blender : le script `FilElectrique` fabrique le tube lui-même.
+
+1. Menu **La Porte → Brancher le fil de la lampe**, puis Ctrl+S.
+2. Pour changer le trajet : dans la Hierarchy, ouvrir `Fil de la lampe` et déplacer `Point 1`, `Point 2`… dans la vue Scene. Le fil suit tout de suite, sans Play. Les points sont les cercles jaunes quand `Fil de la lampe` est sélectionné.
+3. Le **bout** du fil (`Bout du fil (dans le pied de la lampe)`) est un enfant de `Lamp`. Quand la lampe tremble (heurtoir), le bout suit.
+
+Réglages sur `Fil de la lampe` :
+
+| Réglage | Effet |
+|---|---|
+| Points | Le trajet, dans l'ordre : la fiche, les points, puis le bout dans la lampe |
+| Rayon | L'épaisseur du fil, en mètres (0,005 = un fil de 1 cm de large) |
+| Cotes | Le nombre de côtés du tube (5 = look PSX) |
+| Morceaux Par Point | Plus = des courbes plus douces |
+| Fiche / Taille Fiche | Dessine la fiche dans la prise; sa taille en mètres (largeur, hauteur, épaisseur hors du mur) |
+
+La couleur se change dans le matériau `Assets/Materials/Fil.mat` (**Main Color**, presque noir au départ).
+
+Relancer le menu **recalcule le trajet** (par exemple après avoir déplacé la lampe). Il demande d'abord une confirmation, car les points déplacés à la main sont perdus.
 
 ---
 
@@ -109,10 +150,59 @@ Réglages sur `Reflet (Key)` :
 | # | Étape | Ce qui se passe | On passe à la suite quand… | Si l'opérateur saute l'étape |
 |---|---|---|---|---|
 | 0 | Attente des joueurs | Tout est remis à neuf. **Écran titre** sur les deux écrans (voir plus bas). **Les objets sont en pause** jusqu'à la fin du fondu : rien ne change dans le décor, aucun son d'objet. | Le locataire **bascule l'interrupteur** et le visiteur **sonne**, **en même temps** (moins de 1,5 s d'écart, peu importe qui commence). Ou Ctrl + N (Page Down). Les deux écrans font alors un fondu vers la scène. | — |
-| 1 | Énigme des couleurs | **Locataire** : interrupteur → révèle l'ordre des couleurs et allume la lampe; poignée → promène la zone éclairée pour voir chaque couleur. **Visiteur** : heurtoir → couleur suivante; sonnette → sélectionne la couleur affichée (seulement si la lampe est allumée). | Les 3 couleurs sont sélectionnées dans l'ordre : **Bleu → Vert → Rouge**. | Rien à remettre |
-| 2 | Indices | Timeline `Indices` (2,1 s) : le jeu passe en **mode lumières** et y reste (plafond allumé, lampe éteinte, corridor en blanc), même si l'interrupteur est encore levé; **2 têtes choisies au hasard** parmi les 5 tombent de la ventilation du corridor, l'une après l'autre, dans un ordre au hasard, et restent pendues à une corde élastique (le heurtoir les fait bouger); **en même temps**, le journal de chaque tête tombe de la bibliothèque sur la table de la pièce (JournauxQuiTombent). | La Timeline est finie | La Timeline est mise à sa dernière image (têtes pendues, journaux sur la table) |
+| 1 | Énigme des couleurs | **Le monstre arrive** (coupure de courant, il apparaît, puis il avance toutes les 30 s : voir « Le monstre » plus bas). **Locataire** : interrupteur → révèle l'ordre des couleurs et allume la lampe; poignée → promène la zone éclairée pour voir chaque couleur. **Visiteur** : heurtoir → couleur suivante; sonnette → sélectionne la couleur affichée (seulement si la lampe est allumée). | Les 3 couleurs sont sélectionnées dans l'ordre : **Bleu → Vert → Rouge**. | Rien à remettre |
+| 2 | Indices | Le jeu passe en **mode lumières** et y reste (plafond allumé, lampe éteinte, corridor en blanc), même si l'interrupteur est encore levé. **D'abord, le monstre prend la clé** : il passe le bras par la porte de la chambre et emporte la clé posée sur la table, encore vide (environ 3 s; voir « Le monstre »). **Ensuite**, Timeline `Indices` (2,1 s) : **2 têtes choisies au hasard** parmi les 5 tombent de la ventilation du corridor, l'une après l'autre, dans un ordre au hasard, et restent pendues à une corde élastique (le heurtoir les fait bouger); **en même temps**, le journal de chaque tête tombe de la bibliothèque sur la table de la pièce, avec un leurre (le journal d'une autre tête) : 4 journaux sur la table, à des places au hasard (JournauxQuiTombent). | La Timeline est finie | La Timeline est mise à sa dernière image (têtes pendues, journaux sur la table) |
 | 3 | Code du numpad | Le locataire décrit les têtes, dans l'ordre où elles sont tombées. Le visiteur trouve leurs numéros sur les journaux tombés : à la lumière il reconnaît les visages, dans le noir (interrupteur levé) il lit le numéro phosphorescent peint sur chaque visage. Il entre le code. **Le code change à chaque partie** : Unity l'envoie à TouchDesigner, qui le vérifie. Aucun texte n'est affiché : seulement des bips (bon / mauvais code). | TouchDesigner envoie « bon code » | Rien à remettre |
-| 4 | Porte ouverte | Bips de fin (pas de texte; mettre les vrais objets ou une Timeline de fin sur l'étape). Envoi OSC de la serrure si une adresse est remplie (vide pour l'instant). | Après **30 s**, l'expérience recommence au début | — |
+| 4 | Porte ouverte | **Coupure de courant : le monstre disparaît** (si le bon code arrive avant la fin du temps du monstre). Puis les têtes remontent dans la ventilation, la clé tombe et le concierge vient la glisser dans la fente de la porte (voir « Les têtes » et « Le son »). Bips de fin (pas de texte). Envoi OSC de la serrure si une adresse est remplie (vide pour l'instant). | Après **30 s**, l'expérience recommence au début | — |
+
+**Le temps est limité** : si le bon code n'est pas entré avant la fin du temps du monstre (2 minutes après son intro), **jumpscare** sur les deux écrans, puis l'expérience recommence au début (voir « Le monstre »).
+
+### Le monstre
+
+Le monstre de Loïc (`Assets/Model/Monstre.fbx`) joue sur les deux écrans en même temps : un dans le corridor (vu par le locataire), un dans la chambre (vu par le visiteur). Ses animations ont été faites **dans le décor**, devant les vraies caméras : on ne le déplace jamais dans Unity, chaque animation le met elle-même au bon endroit.
+
+| Moment | Ce qui se passe |
+|---|---|
+| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). Les lumières **clignotent et s'éteignent** (écrans noirs). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est au fond puis repart (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
+| **Avancées** | Ensuite, **toutes les 30 s**, il avance d'un cran (4 avancées) : 1. il réapparaît au fond du corridor; 2. il s'approche; 3. il sort au coin du corridor avec son os, et dans la chambre sa tête passe par la porte (`Piece_Etape3`); 4. il est juste devant l'œilleton, et sa tête reste dans la porte de la chambre |
+| **La clé** (après l'énigme des couleurs) | Au début de l'étape « 2 - Indices », **avant** que les têtes et les journaux tombent : il passe le bras par la porte de la chambre et prend **la clé de la scène** (`Couloir/Key`, sur la table encore vide), puis repart avec elle (`Cles_Table`, son `cle-prendre`). Sa propre clé (celle du FBX de Loïc) est toujours cachée. Sa tête n'apparaît dans la porte de la chambre (avancées 3 et 4) qu'**après** : si les joueurs sont lents, elle arrive juste après la prise de la clé. Le menu a placé la clé là où sa main se referme (la clé suit l'os de sa main) |
+| **Victoire** (bon code avant la fin) | Les lumières clignotent et s'éteignent **3 s**; elles se rallument : **le monstre a disparu**. Puis la fin habituelle (têtes, clé, concierge) |
+| **Temps fini** (30 s après la 4e avancée = 2 min) | **Jumpscare** sur les deux écrans (le monstre surgit dans une boîte noire, son `jumpscare`, les deux enceintes), puis l'expérience recommence au début |
+
+**L'intro ne joue qu'au début de l'expérience** (après l'écran titre). Quand l'opérateur change d'étape :
+
+- **Ctrl + N** (étape suivante) : rien ne change pour le monstre (la scène n'est pas rechargée).
+- **Liste des étapes, Ctrl + P, Ctrl + E** (la scène est rechargée) : **pas d'intro, pas de coupure**. Le monstre **reprend où il en était** : même avancée, même temps restant, clé prise ou pas, porte de la chambre ouverte.
+- Pas de progression à reprendre (ex. : on saute de l'écran titre directement à l'étape 2) : il commence directement ses avancées (avancée 1, 2 minutes), sans intro.
+- **Ctrl + R**, la fin de l'expérience et le jumpscare recommencent tout, intro comprise.
+- Sauter directement à l'étape 4 avec la liste : pas de monstre (la fin habituelle).
+
+**Tester** : Play, Ctrl + N (passer l'écran titre), regarder les deux écrans. **Ctrl + M** : le monstre avance tout de suite (avant l'intro : l'intro tout de suite). **Ctrl + J** : temps fini tout de suite (jumpscare, puis on recommence). Le panneau opérateur affiche l'avancée du monstre et le temps restant.
+
+Réglages sur `Monstre → MonstreDirecteur` (on peut les changer pendant le Play pour essayer, puis les recopier) :
+
+| Réglage | Effet |
+|---|---|
+| Secondes Avant Intro | Combien de temps la scène est visible avant la coupure de l'intro (3 à 5 s) |
+| Duree Clignotement / Duree Noir Intro | Le clignotement avant le noir, puis le noir complet (le monstre apparaît pendant le noir) |
+| Secondes Immobile | Les lumières reviennent : il reste immobile ce temps-là avant son intro |
+| Pas Des Marqueurs | Les pas que Loïc a marqués dans `Debut_Piece`. Décoché : `intro-monstre-chambre` a déjà les pas. Cocher si on ne les entend pas |
+| Secondes Par Avancee | 30 s. Le temps total = 4 avancées × 30 s = 2 min |
+| Avancees | Pour chaque avancée : l'animation du corridor et celle qui suit en boucle, pareil pour la chambre (vide = rien ne change). Les noms sont ceux de Loïc |
+| Chambre Apres La Cle | Coché : sa tête dans la porte de la chambre (avancées 3 et 4) attend qu'il ait pris la clé |
+| Cle De La Scene | La clé qu'il prend (`Couloir/Key`). **Ne plus la déplacer** : elle est là où sa main se referme dans l'animation de Loïc (refaire le menu la remet à sa place) |
+| Secondes Avant Le Bras / Secondes Apres La Cle | Les petites pauses : réussite des couleurs → son bras arrive, et son départ → les têtes et les journaux tombent (0,5 s) |
+| Moment Prise Cle | Quand sa main attrape la clé dans `Cles_Table` (calculé par le menu : 1,83 s) |
+| Son Prise Cle / Avance Son Prise Cle | Le son `cle-prendre` quand il l'attrape, dans la chambre (vide = pas de son) |
+| Duree Noir Victoire | Le noir de la victoire (3 s) |
+| Jumpscare Quand Temps Fini | Décoché : quand le temps est fini, il ne se passe rien (le monstre reste devant l'œilleton) |
+| Secondes Apres Jumpscare | Pause sur la fin du jumpscare avant de recommencer |
+
+**Le jumpscare** est dans `Monstre → Jumpscare (boîte noire)`, loin du décor (X = −20) : la boîte noire de Loïc (6 × 4 × 6 m, avec un plancher qui cache ses jambes), une lumière Spot derrière la caméra (*Intensity* à régler), et deux caméras (une par écran, 90° comme dans le fichier de Loïc). Elles remplacent les caméras des joueurs seulement pendant le jumpscare.
+
+**La porte de la chambre** (`Door` du modèle Couloir) s'ouvre pendant le noir de l'intro, vers l'intérieur (`PorteQuiSouvre` sur `Monstre` : la charnière est le cercle jaune). Le monstre sort par là, puis y passe le bras et la tête. La scène est rechargée au recommencement : elle redevient fermée.
+
+**Nouvelle livraison de Loïc** : remplacer `Assets/Model/Monstre.fbx` et `Assets/Model/Monstre_animations.json` (ses fichiers, **sans les modifier**), puis menu **La Porte → Brancher le monstre** et Ctrl+S. Le menu règle l'import à partir du JSON (une animation par action de Blender, les boucles, les marqueurs → sons), refait `Assets/Animation/Monstre/Monstre.controller`, et crée ce qui manque dans la scène sans rien déplacer; les réglages de `MonstreDirecteur` sont gardés. Ses marqueurs `son_xxx` jouent le fichier `xxx` de `Assets/Audio` (ex. `son_jumpscare` → `jumpscare`), `evt_lumiere` fait clignoter les lumières. **Sa texture** : `Assets/Textures/Monstre.png` (pas encore livrée : le monstre est gris), puis refaire le menu. Le kit de Loïc (règles, scripts d'export) : `La Porte/Models/Monstre_Instructions`.
 
 ### L'écran titre (étape 0)
 
@@ -266,6 +356,8 @@ Le clavier de l'opérateur est celui de l'**iPad** (Magic Keyboard, en Sidecar) 
 | **Ctrl + D** | F4 | Envoyer le debug à l'écran suivant |
 | **Ctrl + A** | F6 | Aperçus en direct de la chambre et du corridor sur le debug : oui / non |
 | **Ctrl + 0** | Ctrl + 0 | Écrans par défaut : chambre 1, corridor 2, debug 3 |
+| **Ctrl + M** | F7 | Le monstre avance tout de suite (avant son intro : l'intro tout de suite) |
+| **Ctrl + J** | F8 | Temps fini tout de suite : jumpscare, puis l'expérience recommence |
 | **S** | S | Simuler la sonnette |
 | **H** | H | Simuler le heurtoir |
 | **L** | L | Basculer l'interrupteur (mode lumières ↔ mode couleurs) |
@@ -371,6 +463,38 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 | `ambiance-appart` / `ambiance-corridor` | En boucle, du lancement à la fin. Ne se coupe pas quand la scène se recharge (`AmbianceContinue`) | Chambre / Corridor |
 | `bon-code` / `porte-ouverte` | Étape 3 : bon code / étape 4 : la porte s'ouvre | Les deux |
 | `mauvais-code` | Étape 3 : mauvais code | Chambre |
+| `concierge-pas-1`, `-2`… | Étape 4 : chaque pas du concierge (voir plus bas) | Corridor |
+| `cle-prendre` | Étape 4 : le concierge attrape la clé, puis la glisse dans la fente de la porte (calé sur *Moment Main Sur Cle* / *Moment Main Dans Fente*; les *Avance Son…* = le silence au début du fichier). Aussi au début de l'étape 2 : le monstre prend la clé de la table (menu **Brancher le monstre**) | Corridor (concierge) / Chambre (monstre) |
+| `intro-monstre-corridor` / `intro-monstre-chambre` | L'intro du monstre, en même temps que son animation (menu **Brancher le monstre**, section 4) | Corridor / Chambre |
+| `jumpscare` | Le jumpscare (temps fini), par le marqueur `son_jumpscare` de l'animation | Les deux |
+| `monstre-pas-N` | Les pas du monstre (marqueurs `son_pas`), seulement si *Pas Des Marqueurs* est coché sur `MonstreDirecteur` | Chambre |
+| `jumpscare-monstre-2` | Pas utilisé (une autre version du jumpscare) | — |
+
+**Les pas (au hasard, comme dans House Breach).** Chaque pas joue une variante au hasard, avec un pitch (hauteur et vitesse) et un volume au hasard. C'est le script `AudioEvent` de House Breach : le menu crée `Concierge_Pas.asset` et `Monstre_Pas.asset` à côté des fichiers. **Pour régler** : sélectionner l'asset → *Pitch Range* (ex. 0,9 à 1,1) et *Volume Range*. Le menu ne touche plus jamais à ces réglages; il ajoute seulement les nouvelles variantes (`concierge-pas-5`…). Le concierge a un `SonsDePas` : ses pas viennent de **4 Animation Events `Pas`** placés à la main sur le clip *Marche* (`Concierge_Walk.fbx` → onglet Animation → Events), *Detecter Les Pieds* décoché. Pour décaler un pas : déplacer son event, puis **Apply**. La case *Journal* écrit chaque pas dans la Console (diagnostic). Le monstre appellera `Pas` par ses marqueurs `son_pas`.
+
+**Le style PS1 des fichiers** : avant de les mettre dans `Assets/Audio`, tous les fichiers de Gabriel passent par `Outils/ps1_crush.py` avec **exactement** ces réglages (ceux de tous les sons du jeu) :
+
+```
+python Outils/ps1_crush.py "dossier des sons" --rate 11025 --resample brut
+```
+
+Les originaux ne sont pas modifiés : le résultat va dans `<dossier>_PS1`.
+
+**Le volume** : ensuite, `Outils/niveau_sons.py` monte les sons trop faibles pour qu'on les entende par-dessus l'ambiance (un limiteur empêche de saturer; le style PS1 ne change pas). Il modifie les fichiers sur place. Cibles utilisées (sonie RMS 50 ms, en dBFS; ambiance corridor ≈ −13,5, chambre ≈ −17,5) :
+
+| Cible | Sons |
+|---|---|
+| −12 | `bonne-couleur`, `mauvaise-couleur`, `mauvaise-combinaison`, `bonne-combinaison`, `cle-prendre` |
+| −13 | `monstre-pas-N` |
+| −14 | `lum-corridor-allume`, `lum-corridor-eteint` |
+| −15 | `concierge-pas-N`, `lamp-on`, `lamp-off`, `journal-tombe`, `intro-monstre-*` |
+
+```
+python Outils/niveau_sons.py --cible -15 "concierge-pas-1.wav" "concierge-pas-2.wav"
+python Outils/niveau_sons.py --mesurer "Assets/Audio"
+```
+
+Les noms doivent être uniques dans tout `Assets/Audio` (d'où `concierge-pas-1` et `monstre-pas-1`, et non `pas-1` deux fois).
 
 Un son sans fichier garde son **bip** placeholder. Pour ajouter ou changer un son : mettre le fichier dans `Assets/Audio` **avec ce nom exact**, puis refaire le menu (on peut le refaire sans danger). Le rapport du menu liste aussi les fichiers qu'il ne connaît pas. Deux sons se superposent (deux coups de heurtoir rapides = on entend les deux).
 
@@ -392,6 +516,8 @@ Les 5 têtes sont dans `ReglagesJeu → Tetes` : ce qui les distingue (le nom é
 - **Heurtoir** : chaque coup **pousse les têtes et les fait tourner sur elles-mêmes**, pour que le locataire voie leurs détails.
 - **Déplacer un emplacement** = choisir où la corde est attachée. Sélectionner `Têtes qui tombent` pour voir, en jaune, la corde et la tête au repos (en rouge : la tête toucherait le sol, la corde est trop longue).
 - Si on saute l'étape, les têtes sont mises directement au bout de leur corde, immobiles.
+- **Corde invisible par moments?** Le style PS1 « aimante » les sommets sur une grille grossière (`SampleSceneProfile` → *Precision* → *Geometry* 0,7) : une corde plus fine qu'une case (environ 1,5 cm par mètre de distance) devient plate et disparaît. Le matériau `Assets/Materials/Rope.mat` (cordes des têtes et de la clé) a donc *Precision Geometry Override* = **Disabled** : ne pas le remettre. Si une corde paraît encore trop fine ou pointillée, monter *Epaisseur Corde* sur `TetesQuiTombent` (0,015 m) ou sur la clé.
+- **À l'étape « 4 - Porte ouverte »**, les têtes **remontent doucement dans la ventilation**, tirées par leur corde (en ligne droite, sans tourner, l'une après l'autre), puis disparaissent. **Ensuite seulement**, la clé tombe et le concierge arrive. Réglages : *Duree Remontee* (4 s) et *Decalage Remontee* (0,4 s entre deux têtes) sur `TetesQuiTombent`; *Remonter Les Tetes* (décocher = tout apparaît tout de suite) et *Pause Avant La Cle* (0,5 s) sur `4 - Porte ouverte`.
 
 Réglages sur `Têtes qui tombent → TetesQuiTombent` :
 
@@ -406,26 +532,35 @@ Réglages sur `Têtes qui tombent → TetesQuiTombent` :
 
 ### Les journaux
 
-Un journal par tête dans la bibliothèque, avec sur la couverture l'affiche « HELP WANTED » de la tête : un très grand portrait, **sans numéro imprimé** (« APPLICANT REF. No. ____ » est laissé en blanc). Le numéro est griffonné à la main par-dessus le visage, en peinture phosphorescente : invisible à la lumière, il brille en vert quand `Point Light (7)` est éteinte (interrupteur levé), seulement sur les journaux tombés. Dans le noir, la lueur baisse doucement (comme de la vraie peinture phosphorescente) et se recharge à la lumière. À l'étape 2, **les journaux des 2 têtes tombées** glissent hors de l'étagère et tombent sur la table, couverture en haut, **chacun en même temps que sa tête** dans le corridor; les 3 autres restent rangés. Si on saute l'étape, ils sont posés directement sur la table.
+Un journal par tête dans la bibliothèque, avec sur la couverture l'affiche « HELP WANTED » de la tête : un très grand portrait, **sans numéro imprimé** (« APPLICANT REF. No. ____ » est laissé en blanc). Le numéro est griffonné à la main par-dessus le visage, en peinture phosphorescente : invisible à la lumière, il brille en vert quand `Point Light (7)` est éteinte (interrupteur levé), seulement sur les journaux tombés. Dans le noir, la lueur baisse doucement (comme de la vraie peinture phosphorescente) et se recharge à la lumière.
 
-Les journaux sont **plus grands** que celui du modèle (`Agrandissement` en haut de `Assets/Scripts/Editor/JournauxLaPorte.cs`, 1,35 voulu) : le menu le limite tout seul pour que le journal debout ne touche pas la planche du dessus (environ x1,15 avec l'étagère actuelle : 38,7 cm entre les planches). Sur la table, les 2 journaux sont posés côte à côte, alignés sur les bords de la table, sans se chevaucher.
+À l'étape 2, **4 journaux** glissent hors de l'étagère et tombent sur la table, couverture en haut (`ReglagesJeu.NombreDeJournauxSurLaTable`) :
+
+- **les 2 bons** : ceux des 2 têtes tombées, **chacun en même temps que sa tête** dans le corridor;
+- **2 leurres** : les journaux de 2 autres têtes, tirées au hasard à chaque partie. Chaque leurre tombe en même temps qu'un bon journal (petit écart au hasard, jusqu'à 0,3 s, pour qu'on ne devine pas lequel est le bon).
+
+Chaque journal atterrit sur une des 4 arrivées **au hasard** : leur place ne dit pas lesquels sont les bons. Les visiteurs doivent comparer les visages avec les têtes du corridor. Le 5e journal reste rangé. Si on saute l'étape, les 4 sont posés directement sur la table. La console Unity écrit les leurres de la partie (`[Journaux] Leurres sur la table : ...`).
+
+Les journaux sont **plus grands** que celui du modèle (`Agrandissement` en haut de `Assets/Scripts/Editor/JournauxLaPorte.cs`, 1,35 voulu) : le menu le limite tout seul pour que le journal debout ne touche pas la planche du dessus (environ x1,15 avec l'étagère actuelle : 38,7 cm entre les planches). Sur la table, les journaux sont en 2 rangées de 2, sans se chevaucher : la rangée du haut (plus loin de la caméra) est glissée de côté pour rester sur la table.
 
 Le menu **La Porte → Brancher les journaux** fait tout (on peut le refaire sans danger) :
 
 - crée les matériaux `Assets/Materials/Journal/Journal_<numéro>_<nom>.mat` (copie du matériau de la couverture du journal du décor, avec l'affiche `Assets/Textures/Journal/Affiche_<numéro>_<nom>.png`) et `Journal_tranche.mat` (les côtés, couleur papier);
 - range 5 copies du journal du décor (modèle `Couloir`, caché ensuite) à côté de lui sur l'étagère, dans l'ordre de `ReglagesJeu → Tetes`, sous `Journaux qui tombent`;
-- crée 2 `Arrivée journal` sur la table, tournées pour que l'affiche se lise à l'endroit depuis la Room Camera;
+- crée les 4 `Arrivée journal` sur la table, tournées pour que l'affiche se lise à l'endroit depuis la Room Camera. **Celles qui existent déjà ne bougent pas** : les manquantes sont ajoutées au-dessus des premières (même rotation), glissées de côté juste assez pour rester à 3 cm du bord sans toucher un autre journal ni un objet sur la table (ex. `Key`). Le rapport prévient (⚠) si une arrivée placée à la main fait dépasser son journal de la table ou toucher la clé;
 - met le chiffre phosphorescent (`Assets/Textures/Journal/Chiffre_<numéro>_<nom>.png`, blanc sur noir) en texture d'émission de chaque couverture;
 - branche l'étape « 2 - Indices » (Au Debut → Lacher, Etat Final → PoserSurLaTable), le corridor (Au Debut et Etat Final → `Lights` → `ToutAllumer`) et la pièce **pendant l'étape seulement** (Au Debut → `Point Light (7)` → `ToutAllumer`, A La Fin → `SuivreInterrupteur`), et désactive le journal placeholder.
 
 Les journaux partent toujours de la place du journal **dans le modèle Couloir** (sur l'étagère), même si le journal du décor a été déplacé dans la scène. Les journaux et les arrivées déjà créés ne sont pas déplacés (on peut les ajuster à la main), sauf si les journaux ne sont plus dans la bibliothèque ou pas à la bonne taille : refaire le menu les range à nouveau et recalcule les arrivées. **Changer un numéro ou une affiche** : regénérer les affiches (`La Porte/Textures/Journal/generer_affiches_phospho.py`), copier `Proposition_phospho/Affiche_*.png` et `Chiffre_*.png` dans `Assets/Textures/Journal`, puis refaire le menu.
 
-- **Déplacer / tourner une arrivée** = choisir où le journal atterrit. La flèche bleue (avant) = le haut de l'affiche. Sélectionner `Journaux qui tombent` pour voir, en jaune, les journaux posés.
+- **Déplacer / tourner une arrivée** = choisir où un journal atterrit. La flèche bleue (avant) = le haut de l'affiche. Sélectionner `Journaux qui tombent` pour voir, en jaune, les 4 journaux posés : les rectangles jaunes ne doivent pas se toucher.
 
 Réglages sur `Journaux qui tombent → JournauxQuiTombent` :
 
 | Réglage | Effet |
 |---|---|
+| Places Au Hasard | Coché (par défaut) : chaque journal reçoit une arrivée au hasard. Décoché : les bons journaux vont sur `Arrivée journal 1` et `2` (ordre de chute), les leurres sur `3` et `4` |
+| Ecart Dans La Paire | Le bon journal et son leurre partent chacun avec un retard au hasard, de 0 à ce nombre de secondes (0 = exactement ensemble) |
 | En Meme Temps Que Les Tetes | Coché (par défaut) : chaque journal tombe en même temps que sa tête (mêmes délais que `Têtes qui tombent`) |
 | Délai Avant Le Premier / Entre Les Journaux | Seulement si la case du dessus est décochée : quand les journaux tombent (secondes après le début de l'étape) |
 | Durée Sortie / Distance Sortie / Bascule | Le journal glisse hors de l'étagère en penchant vers la pièce |
@@ -542,7 +677,7 @@ ou un autre « Apply Scalings », les objets dont l'échelle n'est pas 1 (Fan, O
 
 Menu **La Porte → Tout rebrancher (après un export du Couloir)** : vérifie le FBX, rouvre la scène **telle qu'enregistrée**
 (les changements pas enregistrés sont d'abord copiés dans `Assets/Scenes/Sauvegardes`), remet ce qui manque (caméra de la chambre,
-vent animée, étincelles, sons…), remesure les journaux, cherche les références cassées. Rapport complet dans la Console.
+vent animée, étincelles, sons, fil de la lampe…), remesure les journaux, cherche les références cassées. Rapport complet dans la Console.
 
 ### Ce qui ne dépend plus de Blender
 
@@ -550,6 +685,16 @@ vent animée, étincelles, sons…), remesure les journaux, cherche les référe
 - **La caméra de la chambre** est `Room Camera`, dans la scène (plus la caméra de Blender).
 - **La vent animée** a son propre fichier (`Vent_corridor.fbx`) et son menu (**La Porte → Brancher la vent animée**).
 - Ne pas relancer **La Porte → Brancher les journaux** sans raison : il recalcule la place des journaux à partir du Journal de Blender.
+
+### Les livres de couleur (une texture, plusieurs couleurs)
+
+`Assets/Textures/Livre/Livre_generique.png` est une couverture de livre dépliée (4e de couverture à gauche, dos au milieu, couverture à droite), en **gris clair**, sans dessin ni étiquette. C'est la couleur du matériau qui donne la couleur du livre : couleur du livre = **Main Color × texture**. `Livre_generique_orne.png` est pareille, avec des cadres à fleurs sur la couverture.
+
+1. Dans Blender, déplier (UV) le livre sur l'image : la même place que `Livre_original.png` (516 × 516 pixels, fond transparent).
+2. Dans Unity, créer un matériau avec le shader **PSXLit** (comme les autres) : **Main Tex** = `Livre_generique`, **Main Color** = la couleur du livre.
+3. Une couleur = un matériau : dupliquer le matériau (Ctrl+D) et changer seulement **Main Color**.
+
+La texture vient de `La Porte/Textures/Livre/generer_livre_generique.py` (à partir de `Livre_original.png`; `Apercu_teintes.png` montre quelques couleurs).
 
 ---
 
@@ -565,6 +710,8 @@ vent animée, étincelles, sons…), remesure les journaux, cherche les référe
 - [x] Le **journal** : une affiche par tête, les journaux des têtes tombées tombent sur la table (menu **La Porte → Brancher les journaux**, section 8).
 - [x] L'interrupteur et les journaux : remplace l'idée « page floue A / B » (`JournalPersonnages`, plus utilisé) par les chiffres phosphorescents (lumière = visages, noir = numéros).
 - [ ] La **porte qui s'ouvre**.
+- [x] Le **monstre** de Loïc : intro avec coupure de courant, une avancée toutes les 30 s, disparition à la victoire, jumpscare quand le temps est fini (section 4, « Le monstre »).
+- [ ] **Loïc** : la texture du monstre (`Monstre.png`). Pour l'instant il est gris.
 - [x] Les **sons** de Gabriel : branchés (menu **La Porte → Brancher les sons**, section 7).
 - [ ] **Gabriel** : les sons qui manquent, `bon-code`, `mauvais-code`, `porte-ouverte` (et, si on veut, la poignée et la corde des têtes).
 - [x] La caméra de la pièce : `Room Camera` (dans la scène), avec les réglages de l'ancienne `Camera Room` de Blender (section 10).

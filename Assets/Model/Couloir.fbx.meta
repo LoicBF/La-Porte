@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Cactus
+    second: {fileID: 2100000, guid: 48d561a38efe89e47a4764ba6cf1dc9b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cadre
+    second: {fileID: 2100000, guid: b7858e1828d79454a96ac55ae5ab71da, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Carpet
     second: {fileID: 2100000, guid: e4be7139c2e9e9a42bd60772d398be99, type: 2}
   - first:

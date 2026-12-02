@@ -85,6 +85,13 @@ public class ReglagesJeu : MonoBehaviour
     /// <summary>Combien de têtes tombent à chaque partie (il faut au moins autant d'emplacements sur « Têtes qui tombent »).</summary>
     public const int NombreDeTetesQuiTombent = 2;
 
+    /// <summary>
+    /// Combien de journaux tombent sur la table à l'étape 2 : ceux des têtes tombées + des leurres
+    /// (les journaux d'autres têtes, au hasard), pour qu'on doive trouver les bons visages.
+    /// Après l'avoir changé : menu « La Porte → Brancher les journaux » (il ajoute les places sur la table).
+    /// </summary>
+    public const int NombreDeJournauxSurLaTable = 4;
+
     /// <summary>Combien de chiffres a le numéro de chaque tête (2 têtes × 2 chiffres = un code à 4 chiffres).</summary>
     public const int ChiffresParTete = 2;
 

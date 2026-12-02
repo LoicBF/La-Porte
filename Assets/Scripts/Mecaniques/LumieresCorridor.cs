@@ -35,6 +35,15 @@ public class LumieresCorridor : MonoBehaviour
              "Les plafonniers, eux, s'affichent en blanc pur avec cette couleur (voir PlafonnierLumiere).")]
     public Color couleurBlanche = new Color(1f, 0.97f, 0.89f);
 
+    [Header("Couleurs du code dans le corridor")]
+    [Tooltip("Rend les couleurs du code plus franches sur les lumières du corridor (pas sur la lampe de la chambre).\n" +
+             "Projetées sur les murs crème, les couleurs pâles (le vert surtout) se confondent avec le blanc.\n" +
+             "1 = les couleurs de ReglagesJeu telles quelles. 2 = deux fois plus saturées (jamais plus que la couleur pure).")]
+    [Range(1f, 3f)] public float saturationCouleurs = 1f;
+
+    [Tooltip("Coché : chaque couleur du code est mise à sa luminosité maximum (même éclat pour toutes, aucune plus sombre).")]
+    public bool couleursAPleineLuminosite = false;
+
     [Header("Zone éclairée qui suit la poignée")]
     public float intensiteMax = 1f;
 
@@ -277,7 +286,7 @@ public class LumieresCorridor : MonoBehaviour
         {
             for (int k = 0; k < lumieresDuCode.Length && k < reglages.ordreCouleurs.Length; k++)
             {
-                Color couleur = reglages.Couleur(reglages.ordreCouleurs[k]);
+                Color couleur = CouleurFranche(reglages.Couleur(reglages.ordreCouleurs[k]));
                 int i = System.Array.IndexOf(lumieres, lumieresDuCode[k]);
 
                 if (i >= 0) couleurCible[i] = couleur;
@@ -287,6 +296,15 @@ public class LumieresCorridor : MonoBehaviour
 
         debutDegrade = instantane ? -100f : Time.time;
         AppliquerDegradeCouleurs();
+    }
+
+    /// <summary>La couleur du code, plus saturée (et à pleine luminosité) pour la lumière du corridor. Même teinte.</summary>
+    Color CouleurFranche(Color couleur)
+    {
+        Color.RGBToHSV(couleur, out float teinte, out float saturation, out float luminosite);
+        saturation = Mathf.Clamp01(saturation * saturationCouleurs);
+        if (couleursAPleineLuminosite) luminosite = 1f;
+        return Color.HSVToRGB(teinte, saturation, luminosite);
     }
 
     /// <summary>Le dégradé de couleurs : de la couleur de départ à la couleur cible, en « dureeTransitionCouleurs ».</summary>

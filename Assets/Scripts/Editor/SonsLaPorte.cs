@@ -17,6 +17,12 @@ using UnityEngine.SceneManagement;
 ///   spark, lamp-moving, lamp-on, lamp-off         ambiance-corridor (en boucle)
 ///   journal-tombe, mauvais-code
 ///   ambiance-appart (en boucle)                   LES DEUX : bon-code, porte-ouverte
+///                                                 concierge : concierge-pas-1, -2… (au hasard),
+///                                                 cle-prendre (quand il attrape la clé)
+///
+/// Les pas (concierge-pas-N, monstre-pas-N) passent par un AudioEvent (le script de House Breach) :
+/// une variante au hasard à chaque pas, avec un pitch et un volume au hasard. Créés à côté des fichiers
+/// (Concierge_Pas.asset, Monstre_Pas.asset); leurs plages se règlent dans l'Inspector.
 ///
 /// Crée l'objet « Sons » (ReglagesSons + SonsInteractions) avec un enfant par pièce.
 /// Un son sans fichier garde son bip placeholder (s'il en a un). Un son branché à la main ailleurs n'est pas touché.
@@ -116,8 +122,49 @@ public static class SonsLaPorte
             EditorUtility.SetDirty(journaux);
         }
 
+        // --- Étape 4 : le concierge (pas au hasard, façon House Breach, et la clé qu'il attrape) ---
+        ConciergeFin concierge = Object.FindFirstObjectByType<ConciergeFin>(FindObjectsInactive.Include);
+        if (concierge != null)
+        {
+            Undo.RecordObject(concierge, "Brancher les sons");
+            concierge.sonPrendreCle   = Son("Concierge : prend la clé", Espace.Corridor, "cle-prendre", concierge.sonPrendreCle);
+            concierge.sonCleDansFente = Son("Concierge : clé dans la fente", Espace.Corridor, "cle-prendre", concierge.sonCleDansFente);
+
+            // Retirés le 2026-11-30 (pas bons). Si une version précédente du menu les a créés, on les enlève.
+            foreach (string vieux in new[] { "Concierge : respiration", "Concierge : vêtements", "Concierge : clés" })
+            {
+                Transform objet = Piece(Espace.Corridor).Find(vieux);
+                if (objet == null) continue;
+                Undo.DestroyObjectImmediate(objet.gameObject);
+                rapport.Add($"✔ Retiré : « {vieux} »");
+            }
+            EditorUtility.SetDirty(concierge);
+
+            AudioEvent pasConcierge = EvenementPas("Concierge_Pas", "concierge-pas-", new Vector2(0.9f, 1.1f), new Vector2(0.85f, 1f));
+            if (pasConcierge != null)
+            {
+                SonsDePas pas = Composant<SonsDePas>(concierge.gameObject);
+                Undo.RecordObject(pas, "Brancher les sons");
+                pas.pas = pasConcierge;
+                pas.source = SourceSansClip("Pas du concierge", Espace.Corridor);
+                pas.journal = false;   // les pas marchent (vérifié le 2026-11-30) : plus besoin du diagnostic
+                EditorUtility.SetDirty(pas);
+                rapport.Add("✔ Pas du concierge : SonsDePas sur « " + concierge.name + " » (un pas chaque fois qu'un pied touche le sol)");
+            }
+        }
+        else rapport.Add("— Pas de concierge dans la scène (menu « Brancher le concierge (fin) ») : ses pas ne sont pas branchés");
+
+        // --- Le monstre : ses pas sont prêts, il sera branché avec ses animations ---
+        EvenementPas("Monstre_Pas", "monstre-pas-", new Vector2(0.85f, 1.05f), new Vector2(0.85f, 1f));
+        List<string> monstre = new List<string>();
+        foreach (string nom in clips.Keys)
+        {
+            if (nom.Contains("monstre") || nom.StartsWith("jumpscare")) { utilises.Add(nom); monstre.Add(nom); }
+        }
+        if (monstre.Count > 0) rapport.Add($"• Prêts pour le monstre (branchés avec ses animations) : {string.Join(", ", monstre)}");
+
         Undo.RecordObject(interactions, "Brancher les sons");
-        interactions.sonHeurtoir       = Son("Heurtoir (lampe qui tremble)", Espace.Chambre, "lamp-moving", interactions.sonHeurtoir);
+        interactions.sonHeurtoir      = Son("Heurtoir (lampe qui tremble)", Espace.Chambre, "lamp-moving", interactions.sonHeurtoir);
         interactions.sonLampeAllumee   = Son("Lampe allumée", Espace.Chambre, "lamp-on", interactions.sonLampeAllumee);
         interactions.sonLampeEteinte   = Son("Lampe éteinte", Espace.Chambre, "lamp-off", interactions.sonLampeEteinte);
         interactions.sonCorridorSombre = Son("Corridor qui s'assombrit", Espace.Corridor, "lum-corridor-eteint", interactions.sonCorridorSombre);
@@ -305,6 +352,97 @@ public static class SonsLaPorte
         source.playOnAwake = false;   // c'est AmbianceContinue qui la lance (sinon : doublée un instant au rechargement)
         Composant<AmbianceContinue>(source.gameObject);
         rapport[rapport.Count - 1] += " (en boucle)";
+    }
+
+    /// <summary>
+    /// Une AudioSource sans fichier, pour un AudioEvent (c'est lui qui choisit le son à chaque fois).
+    /// Créée sous « Sons / pièce », ou réutilisée si elle y est déjà.
+    /// </summary>
+    static AudioSource SourceSansClip(string nom, Espace espace)
+    {
+        Transform parent = Piece(espace);
+        Transform existant = parent.Find(nom);
+        GameObject objet;
+        if (existant != null) objet = existant.gameObject;
+        else
+        {
+            objet = new GameObject(nom);
+            Undo.RegisterCreatedObjectUndo(objet, "Créer un son");
+            Undo.SetTransformParent(objet.transform, parent, "Créer un son");
+        }
+
+        AudioSource source = Composant<AudioSource>(objet);
+        Undo.RecordObject(source, "Brancher les sons");
+        source.clip = null;
+        source.playOnAwake = false;
+        source.loop = false;
+        source.spatialBlend = 0f;
+        Sortie(objet, espace);
+        return source;
+    }
+
+    /// <summary>
+    /// L'AudioEvent (le script de House Breach) des fichiers « prefixe1 », « prefixe2 »… : créé à côté des fichiers
+    /// la première fois, avec ces plages de pitch et de volume. Ensuite on ne touche plus à ses réglages :
+    /// on ajoute seulement les nouvelles variantes (ex. : Gabriel ajoute « concierge-pas-5 »).
+    /// </summary>
+    static AudioEvent EvenementPas(string nomAsset, string prefixe, Vector2 pitch, Vector2 volume)
+    {
+        List<AudioClip> variantes = new List<AudioClip>();
+        foreach (KeyValuePair<string, AudioClip> paire in clips)
+        {
+            if (!paire.Key.StartsWith(prefixe)) continue;
+            variantes.Add(paire.Value);
+            utilises.Add(paire.Key);
+        }
+        if (variantes.Count == 0)
+        {
+            rapport.Add($"— {nomAsset} : pas de fichiers « {prefixe}1 », « {prefixe}2 »…");
+            return null;
+        }
+        variantes.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+
+        string dossier = Path.GetDirectoryName(AssetDatabase.GetAssetPath(variantes[0])).Replace('\\', '/');
+        string chemin = $"{dossier}/{nomAsset}.asset";
+        AudioEvent evenement = AssetDatabase.LoadAssetAtPath<AudioEvent>(chemin);
+        bool nouveau = evenement == null;
+        if (nouveau)
+        {
+            evenement = ScriptableObject.CreateInstance<AudioEvent>();
+            AssetDatabase.CreateAsset(evenement, chemin);
+        }
+
+        SerializedObject objet = new SerializedObject(evenement);
+        SerializedProperty sons = objet.FindProperty("sounds");
+        int ajoutees = 0;
+        foreach (AudioClip clip in variantes)
+        {
+            bool dejaLa = false;
+            for (int i = 0; i < sons.arraySize && !dejaLa; i++)
+            {
+                dejaLa = sons.GetArrayElementAtIndex(i).FindPropertyRelative("clip").objectReferenceValue == clip;
+            }
+            if (dejaLa) continue;
+
+            int index = sons.arraySize;
+            sons.InsertArrayElementAtIndex(index);
+            SerializedProperty entree = sons.GetArrayElementAtIndex(index);
+            entree.FindPropertyRelative("clip").objectReferenceValue = clip;
+            entree.FindPropertyRelative("weight").floatValue = 1f;
+            ajoutees++;
+        }
+        if (nouveau)
+        {
+            objet.FindProperty("pitchRange").vector2Value = pitch;
+            objet.FindProperty("volumeRange").vector2Value = volume;
+        }
+        objet.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(evenement);
+        AssetDatabase.SaveAssets();
+
+        rapport.Add($"✔ {nomAsset} ← {variantes.Count} variantes au hasard" +
+                    (nouveau ? $" (créé : pitch {pitch.x}-{pitch.y}, volume {volume.x}-{volume.y})" : ajoutees > 0 ? $" ({ajoutees} ajoutées)" : ""));
+        return evenement;
     }
 
     static void Sortie(GameObject objet, Espace espace)

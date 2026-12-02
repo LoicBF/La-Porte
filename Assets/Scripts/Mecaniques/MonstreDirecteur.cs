@@ -1,0 +1,586 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+/// <summary>
+/// Le monstre de Loïc pendant l'expérience. Tout se règle ici, sans toucher au code.
+///
+///   1. INTRO : quand l'écran titre est passé, la scène reste visible « Secondes Avant Intro » (3 à 5 s),
+///      puis les lumières clignotent et s'éteignent. Dans le noir, la porte de la chambre s'ouvre et le monstre
+///      apparaît. Les lumières se rallument : il est là. Il fait son intro (corridor : Porte_Repart,
+///      chambre : Debut_Piece, il sort par la porte).
+///   2. AVANCÉES : ensuite, toutes les « Secondes Par Avancee » (30 s), le monstre avance d'un cran.
+///      LA CLÉ : l'énigme des couleurs est réussie → au début de « 2 - Indices », AVANT que les têtes et les journaux
+///      tombent (la table est encore vide), il passe le bras par la porte de la chambre et prend LA clé de la table
+///      (la vraie, celle de la scène : Couloir/Key), puis repart avec. Sa tête n'apparaît dans la porte de la chambre
+///      (avancées 3 et 4) qu'après.
+///   3. VICTOIRE (bon code avant la fin du temps, appelé par EtapeFin) : les lumières clignotent et s'éteignent
+///      « Duree Noir Victoire » (3 s); elles se rallument : le monstre a disparu. Puis la fin habituelle
+///      (têtes, clé, concierge).
+///   4. TEMPS FINI (une avancée après la dernière : 4 × 30 s = 2 minutes) : JUMPSCARE sur les deux écrans,
+///      puis l'expérience recommence au début.
+///
+/// Opérateur : Ctrl+M (F7) le monstre avance tout de suite · Ctrl+J (F8) temps fini tout de suite.
+/// Mis en place par le menu « La Porte → Brancher le monstre ». La scène est rechargée à chaque recommencement :
+/// tout repart de zéro.
+/// </summary>
+public class MonstreDirecteur : MonoBehaviour
+{
+    public static MonstreDirecteur Instance { get; private set; }
+
+    [Serializable]
+    public class Avancee
+    {
+        [Tooltip("Corridor : l'animation qui joue quand le monstre avance (vide = rien ne change).")]
+        public string couloir;
+        [Tooltip("Corridor : l'animation qui suit, en boucle (vide = il reste sur la dernière image).")]
+        public string couloirEnsuite;
+        [Tooltip("Chambre : l'animation qui joue à cette avancée (vide = rien ne change).")]
+        public string chambre;
+        [Tooltip("Chambre : l'animation qui suit (vide = il reste sur la dernière image).")]
+        public string chambreEnsuite;
+
+        public Avancee() { }
+
+        public Avancee(string couloir, string couloirEnsuite, string chambre, string chambreEnsuite)
+        {
+            this.couloir = couloir;
+            this.couloirEnsuite = couloirEnsuite;
+            this.chambre = chambre;
+            this.chambreEnsuite = chambreEnsuite;
+        }
+    }
+
+    [Header("Les monstres (branchés par le menu)")]
+    public MonstreAnime monstreCouloir;
+    public MonstreAnime monstreChambre;
+    public MonstreAnime monstreJumpscare;
+    public PorteQuiSouvre porteChambre;
+
+    [Header("1. Intro")]
+    [Tooltip("Secondes pendant lesquelles la scène est visible après l'écran titre, avant que les lumières s'éteignent (ex. 3 ou 5).")]
+    public float secondesAvantIntro = 3f;
+    [Tooltip("Durée du clignotement des lumières avant le noir (secondes).")]
+    public float dureeClignotement = 1.2f;
+    [Tooltip("Durée du noir complet. Le monstre apparaît pendant le noir (et la porte de la chambre s'ouvre).")]
+    public float dureeNoirIntro = 3f;
+    [Tooltip("Quand les lumières se rallument, le monstre est là, immobile, pendant ce temps avant de faire son intro.")]
+    public float secondesImmobile = 1f;
+    public string introCouloir = "Porte_Repart";
+    public string introChambre = "Debut_Piece";
+    [Tooltip("Le son de l'intro dans le corridor (intro-monstre-corridor), joué avec son animation.")]
+    public AudioSource sonIntroCouloir;
+    [Tooltip("Le son de l'intro dans la chambre (intro-monstre-chambre), joué avec son animation.")]
+    public AudioSource sonIntroChambre;
+    [Tooltip("Les pas des marqueurs « son_pas » de Loïc pendant l'intro de la chambre.\n" +
+             "Décoché par défaut : « intro-monstre-chambre » de Gabriel semble déjà contenir les pas. Cocher si on ne les entend pas.")]
+    public bool pasDesMarqueurs = false;
+
+    [Header("2. Avancées")]
+    [Tooltip("Secondes entre deux avancées. Le temps est fini une avancée après la dernière (4 × 30 s = 2 minutes).")]
+    public float secondesParAvancee = 30f;
+    [Tooltip("Dans l'ordre. Chaque avancée joue une animation dans le corridor et/ou dans la chambre.")]
+    public Avancee[] avancees =
+    {
+        new Avancee("Couloir_Etape1", "Couloir_Attente1_Boucle", "", ""),
+        new Avancee("Couloir_Etape2", "Couloir_Attente2_Boucle", "", ""),
+        new Avancee("Couloir_Etape3", "Couloir_Attente3_Boucle", "Piece_Etape3", ""),
+        new Avancee("Couloir_Etape4", "Couloir_Attente4_Boucle", "Piece_Etape4", "Piece_Attente4_Boucle"),
+    };
+    [Tooltip("Coché : les animations de la chambre des avancées (sa tête dans la porte) attendent qu'il ait pris la clé.\n" +
+             "Si les joueurs sont lents sur les couleurs, elles jouent juste après la prise de la clé.")]
+    public bool chambreApresLaCle = true;
+
+    [Header("La clé de la table (au début de « 2 - Indices », avant que les indices tombent)")]
+    [Tooltip("L'animation où il passe le bras par la porte de la chambre et prend la clé.")]
+    public string clipCle = "Cles_Table";
+    [Tooltip("La clé posée sur la table de la chambre (Couloir/Key). Le menu la place là où sa main la prend.\n" +
+             "Elle part dans sa main, puis disparaît avec lui derrière la porte.")]
+    public Transform cleDeLaScene;
+    [Tooltip("Secondes entre la réussite des couleurs (début de « 2 - Indices ») et son bras qui arrive.")]
+    public float secondesAvantLeBras = 0.5f;
+    [Tooltip("Secondes entre son départ avec la clé et la chute des têtes et des journaux.")]
+    public float secondesApresLaCle = 0.5f;
+    [Tooltip("Dans l'animation de la clé : le moment où sa main l'attrape (calculé par le menu à partir de l'animation de Loïc).")]
+    public float momentPriseCle = 1.833f;
+    [Tooltip("Le son quand il attrape la clé (cle-prendre), dans la chambre. Vide = pas de son.")]
+    public AudioSource sonPriseCle;
+    [Tooltip("Secondes de silence au début du fichier du son : il part plus tôt pour tomber pile quand la main touche la clé.")]
+    public float avanceSonPriseCle = 0.29f;
+
+    [Header("3. Victoire (bon code avant la fin du temps)")]
+    public float dureeClignotementVictoire = 1.2f;
+    [Tooltip("Durée du noir. Quand les lumières se rallument, le monstre a disparu.")]
+    public float dureeNoirVictoire = 3f;
+
+    [Header("4. Temps fini : jumpscare, puis on recommence")]
+    [Tooltip("Décoché : quand le temps est fini, le monstre reste là et rien ne se passe.")]
+    public bool jumpscareQuandTempsFini = true;
+    public string clipJumpscare = "Jumpscare";
+    [Tooltip("La boîte noire du jumpscare (cachée en dehors du jumpscare). Loin du décor : X = -20.")]
+    public GameObject decorJumpscare;
+    [Tooltip("0 = l'écran de la chambre, 1 = celui du corridor. Elles remplacent les caméras des joueurs pendant le jumpscare.")]
+    public Camera[] camerasJumpscare = new Camera[2];
+    [Tooltip("Le son du jumpscare (joué par le marqueur son_jumpscare). Sert à attendre qu'il soit fini.")]
+    public AudioSource sonJumpscare;
+    [Tooltip("Secondes après la fin du jumpscare (animation et son) avant de recommencer.")]
+    public float secondesApresJumpscare = 1f;
+
+    enum Phase { Attente, Intro, Avancees, Victoire, Jumpscare, Fini }
+
+    Phase phase = Phase.Attente;
+    int avancee;                  // 0 = pas encore; 1, 2, 3, 4
+    float heureProchaine = -1f;   // la prochaine avancée (ou le temps fini après la dernière)
+    float heureIntro = -1f;
+    bool montre;                  // le monstre est apparu au moins une fois
+    Coroutine deroulement;
+
+    bool clePrise;                // il a pris la clé de la table (et il est reparti avec)
+    Transform cleSuit;            // l'os de sa main que la clé suit (pendant qu'il l'emporte)
+    Vector3 clePosition;          // la clé, dans le repère de cet os (sa place au moment où il l'attrape)
+    Quaternion cleRotation;
+    Coroutine priseDeLaCle;
+    Coroutine rattrapageChambre;
+    readonly System.Collections.Generic.List<Avancee> chambreEnAttente = new System.Collections.Generic.List<Avancee>();
+
+    // « static » = survit au rechargement de la scène (comme l'étape demandée dans GestionnaireEtapes).
+    // Quand l'opérateur change d'étape (liste, Ctrl+P, Ctrl+E), la scène est rechargée : le monstre reprend où il en
+    // était, SANS refaire son intro. Oublié quand la scène repart au début (écran titre).
+    static bool progresSauve;
+    static int avanceeSauvee;
+    static float secondesAvantLaSuivanteSauvees;
+    static bool clePriseSauvee;
+
+
+    // ======================= Appelé par le reste du jeu =======================
+
+    /// <summary>EtapeFin : le bon code est entré. Noir, le monstre disparaît, la lumière revient. (Rien si le monstre n'est jamais venu.)</summary>
+    public static IEnumerator Victoire()
+    {
+        if (Instance == null || !Instance.montre) yield break;
+        if (Instance.phase == Phase.Jumpscare || Instance.phase == Phase.Fini) yield break;
+        yield return Instance.FaireVictoire();
+    }
+
+    /// <summary>Opérateur (Ctrl+M) : la prochaine avancée tout de suite.</summary>
+    public static void AvancerMaintenant()
+    {
+        if (Instance == null) return;
+        if (Instance.phase == Phase.Avancees) Instance.heureProchaine = Time.time;
+        else if (Instance.phase == Phase.Attente) Instance.heureIntro = Time.time;   // l'intro tout de suite
+    }
+
+    /// <summary>Opérateur (Ctrl+J) : le temps est fini tout de suite (jumpscare, puis on recommence).</summary>
+    public static void TempsFiniMaintenant()
+    {
+        if (Instance == null || Instance.phase == Phase.Jumpscare) return;
+        Instance.StopAllCoroutines();
+        Instance.deroulement = Instance.StartCoroutine(Instance.TempsFini(true));
+    }
+
+    /// <summary>Une ligne pour le panneau opérateur.</summary>
+    public static string InfoOperateur()
+    {
+        if (Instance == null) return "";
+        MonstreDirecteur m = Instance;
+        switch (m.phase)
+        {
+            case Phase.Attente:
+                return m.heureIntro < 0f
+                    ? "<b>Monstre</b> : attend la fin de l'écran titre."
+                    : $"<b>Monstre</b> : les lumières s'éteignent dans {Mathf.Max(0f, m.heureIntro - Time.time):0} s (Ctrl+M : tout de suite).";
+            case Phase.Intro:
+                return "<b>Monstre</b> : intro (coupure de courant, il apparaît).";
+            case Phase.Avancees:
+                float reste = m.TempsRestant();
+                string cle = m.clePrise ? "il a pris la clé"
+                    : m.priseDeLaCle != null ? "il prend la clé!"
+                    : "la clé est sur la table (il vient la prendre après les couleurs, avant les indices)";
+                return $"<b>Monstre</b> : avancée {m.avancee} sur {m.avancees.Length} · temps restant {Mathf.FloorToInt(reste / 60f)}:{Mathf.FloorToInt(reste % 60f):00}" +
+                       $" · {cle}\n   (Ctrl+M avancer · Ctrl+J temps fini)";
+            case Phase.Victoire:
+                return "<b>Monstre</b> : victoire! Il disparaît dans le noir.";
+            case Phase.Jumpscare:
+                return "<b>Monstre</b> : JUMPSCARE, puis on recommence.";
+            default:
+                return m.montre ? "<b>Monstre</b> : parti." : "<b>Monstre</b> : pas dans cette partie (on a sauté directement à la fin).";
+        }
+    }
+
+
+    // ======================= Déroulement =======================
+
+    void Awake()
+    {
+        Instance = this;
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+
+        // La scène va être rechargée (changement d'étape) : on retient où il en est.
+        progresSauve = phase == Phase.Avancees;
+        avanceeSauvee = avancee;
+        secondesAvantLaSuivanteSauvees = Mathf.Max(0f, heureProchaine - Time.time);
+        clePriseSauvee = clePrise || cleSuit != null || priseDeLaCle != null;
+    }
+
+    void Start()
+    {
+        // La scène vient d'être chargée : tout est caché.
+        if (monstreCouloir != null) monstreCouloir.gameObject.SetActive(false);
+        if (monstreChambre != null) monstreChambre.gameObject.SetActive(false);
+        if (monstreJumpscare != null) monstreJumpscare.gameObject.SetActive(false);
+        if (decorJumpscare != null) decorJumpscare.SetActive(false);
+        if (monstreChambre != null) monstreChambre.jouerLesPas = pasDesMarqueurs;
+
+        deroulement = StartCoroutine(Deroulement());
+    }
+
+    /// <summary>
+    /// « 2 - Indices » (EtapeTimeline) commence : il vient d'abord prendre la clé sur la table encore vide.
+    /// L'étape attend qu'il soit reparti avec, puis fait tomber les têtes et les journaux.
+    /// (Rien à attendre s'il n'y a pas de monstre, ou s'il a déjà pris la clé.)
+    /// </summary>
+    public static IEnumerator PrendreLaCleAvantLesIndices()
+    {
+        MonstreDirecteur m = Instance;
+        if (m == null || m.monstreChambre == null || m.cleDeLaScene == null || m.clePrise) yield break;
+
+        // Son intro doit être finie (seulement si l'opérateur a sauté les couleurs pendant l'intro).
+        float limite = Time.time + 40f;
+        while (m != null && (m.phase == Phase.Attente || m.phase == Phase.Intro))
+        {
+            if (Time.time > limite) yield break;
+            yield return null;
+        }
+        if (m == null || m.phase != Phase.Avancees) yield break;   // victoire, jumpscare...
+
+        if (m.secondesAvantLeBras > 0f) yield return new WaitForSeconds(m.secondesAvantLeBras);
+        if (m == null) yield break;
+        if (!m.clePrise && m.priseDeLaCle == null) m.priseDeLaCle = m.StartCoroutine(m.PrendreLaCle());
+        while (m != null && m.priseDeLaCle != null) yield return null;   // jusqu'à ce qu'il soit reparti avec
+        if (m != null && m.secondesApresLaCle > 0f) yield return new WaitForSeconds(m.secondesApresLaCle);
+    }
+
+    /// <summary>On saute l'étape des indices (opérateur) : il a déjà pris la clé, elle n'est plus sur la table.</summary>
+    public static void CleDejaPrise()
+    {
+        if (Instance == null || Instance.cleDeLaScene == null) return;
+        Instance.clePrise = true;
+        Instance.cleDeLaScene.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Pendant qu'il l'emporte, la clé suit sa main. LateUpdate : après l'Animator, à la vraie place de sa main cette image-ci.
+    /// (La clé fait partie du modèle Couloir : on ne la change pas de parent, elle copie la position de l'os.)
+    /// </summary>
+    void LateUpdate()
+    {
+        if (cleSuit != null && cleDeLaScene != null)
+        {
+            cleDeLaScene.SetPositionAndRotation(cleSuit.TransformPoint(clePosition), cleSuit.rotation * cleRotation);
+        }
+    }
+
+    /// <summary>Il est reparti avec la clé : elle disparaît (elle est derrière la porte, dans sa main).</summary>
+    void CleEmportee()
+    {
+        cleSuit = null;
+        if (cleDeLaScene != null) cleDeLaScene.gameObject.SetActive(false);
+    }
+
+    IEnumerator Deroulement()
+    {
+        // 1. D'où vient-on? Début de l'expérience (étape 0, écran titre) ou changement d'étape par l'opérateur.
+        phase = Phase.Attente;
+        GestionnaireEtapes jeu;
+        while (true)
+        {
+            jeu = GestionnaireEtapes.Instance;
+            if (jeu != null && jeu.Etapes != null && jeu.IndexActuel >= 0) break;
+            yield return null;
+        }
+        bool depuisLEcranTitre = jeu.IndexActuel == 0;
+        bool reprise = !depuisLEcranTitre && progresSauve;
+        if (depuisLEcranTitre) progresSauve = false;   // nouvelle partie : on oublie l'ancienne
+        if (reprise && clePriseSauvee) CleDejaPrise();   // il l'avait déjà prise : elle n'est plus sur la table
+
+        // 2. On attend que la scène soit visible : écran titre passé, fondu fini, objets réveillés.
+        while (!SceneVisible()) yield return null;
+        if (ConciergeFin.EtapeFinEnCours())
+        {
+            phase = Phase.Fini;   // on a sauté directement à la fin : pas de monstre
+            progresSauve = false;
+            yield break;
+        }
+
+        if (!depuisLEcranTitre)
+        {
+            // L'opérateur a changé d'étape (la scène a été rechargée) : PAS d'intro, il est déjà là.
+            if (porteChambre != null) porteChambre.Ouvrir();
+            montre = true;
+            if (reprise)
+            {
+                int depart = Mathf.Clamp(avanceeSauvee, 1, avancees.Length);
+                Debug.Log($"[Monstre] Changement d'étape : il reprend à l'avancée {depart}, sans intro.");
+                yield return Avancees(depart, secondesAvantLaSuivanteSauvees, false);
+            }
+            else
+            {
+                Debug.Log("[Monstre] Changement d'étape : pas d'intro, il commence directement ses avancées.");
+                yield return Avancees(1, secondesParAvancee, true);
+            }
+            yield break;
+        }
+
+        // 3. Début de l'expérience : l'intro, quelques secondes après l'écran titre.
+        heureIntro = Time.time + secondesAvantIntro;
+        while (Time.time < heureIntro) yield return null;
+
+        // 2. Intro : clignotement, noir (la porte s'ouvre, le monstre apparaît), lumière, puis son intro.
+        phase = Phase.Intro;
+        Coupure noir = Coupure.Obtenir();
+        yield return noir.Clignoter(dureeClignotement);
+
+        if (porteChambre != null) porteChambre.Ouvrir();
+        if (monstreCouloir != null) monstreCouloir.Poser(introCouloir);
+        if (monstreChambre != null) monstreChambre.Poser(introChambre);
+        montre = true;
+        yield return new WaitForSeconds(dureeNoirIntro);
+
+        yield return noir.Rallumer();
+        yield return new WaitForSeconds(secondesImmobile);
+
+        if (monstreCouloir != null) monstreCouloir.Jouer(introCouloir);
+        if (monstreChambre != null) monstreChambre.Jouer(introChambre);
+        Jouer(sonIntroCouloir);
+        Jouer(sonIntroChambre);
+        float finIntro = Time.time + Mathf.Max(Longueur(monstreCouloir, introCouloir), Longueur(monstreChambre, introChambre));
+        while (Time.time < finIntro) yield return null;
+
+        // 4. Les avancées.
+        yield return Avancees(1, secondesParAvancee, true);
+    }
+
+    /// <summary>
+    /// Les avancées, une toutes les « Secondes Par Avancee », à partir de « depart ».
+    /// « jouerLaPremiere » faux = reprise après un changement d'étape : il est directement dans l'état de cette avancée.
+    /// Une avancée après la dernière : le temps est fini.
+    /// </summary>
+    IEnumerator Avancees(int depart, float avantLaSuivante, bool jouerLaPremiere)
+    {
+        phase = Phase.Avancees;
+        for (avancee = depart; avancee <= avancees.Length; avancee++)
+        {
+            bool premiere = avancee == depart;
+            if (premiere && !jouerLaPremiere) PoserReprise(avancee);
+            else JouerAvancee(avancees[avancee - 1]);
+            Debug.Log($"[Monstre] Avancée {avancee} sur {avancees.Length}.");
+
+            heureProchaine = Time.time + (premiere ? avantLaSuivante : secondesParAvancee);
+            while (Time.time < heureProchaine) yield return null;
+        }
+        avancee = avancees.Length;
+
+        // Le temps est fini (pas de bon code à temps).
+        yield return TempsFini(false);
+    }
+
+    void JouerAvancee(Avancee a)
+    {
+        if (a == null) return;
+        if (monstreCouloir != null && !string.IsNullOrEmpty(a.couloir)) monstreCouloir.Jouer(a.couloir, a.couloirEnsuite);
+        // La clé n'est jamais dans les avancées : il la prend au début des indices (PrendreLaCleAvantLesIndices).
+        if (monstreChambre != null && !string.IsNullOrEmpty(a.chambre) && a.chambre != clipCle)
+        {
+            if (chambreApresLaCle && !clePrise) chambreEnAttente.Add(a);
+            else monstreChambre.Jouer(a.chambre, a.chambreEnsuite);
+        }
+    }
+
+    /// <summary>Reprise après un changement d'étape : directement dans l'état de l'avancée « numero » (sans rejouer ce qui précède).</summary>
+    void PoserReprise(int numero)
+    {
+        Avancee corridor = null, chambre = null;
+        for (int i = 0; i < numero && i < avancees.Length; i++)
+        {
+            Avancee a = avancees[i];
+            if (a == null) continue;
+            if (!string.IsNullOrEmpty(a.couloir)) corridor = a;
+            if (!string.IsNullOrEmpty(a.chambre) && a.chambre != clipCle)
+            {
+                if (chambreApresLaCle && !clePrise) chambreEnAttente.Add(a);   // sa tête attend qu'il ait pris la clé
+                else chambre = a;
+            }
+        }
+        if (corridor != null && monstreCouloir != null) PoserDansSonEtat(monstreCouloir, corridor.couloir, corridor.couloirEnsuite);
+        if (chambre != null && monstreChambre != null) PoserDansSonEtat(monstreChambre, chambre.chambre, chambre.chambreEnsuite);
+    }
+
+    /// <summary>Sa boucle s'il en a une, sinon la dernière image de l'animation.</summary>
+    static void PoserDansSonEtat(MonstreAnime monstre, string clip, string ensuite)
+    {
+        if (!string.IsNullOrEmpty(ensuite)) monstre.Jouer(ensuite);
+        else monstre.PoserFin(clip);
+    }
+
+    /// <summary>
+    /// Il passe le bras par la porte de la chambre et prend LA clé de la table : au moment où sa main l'attrape,
+    /// la clé de la scène s'accroche à l'os « Cles » de sa main, part avec lui, puis disparaît derrière la porte.
+    /// </summary>
+    IEnumerator PrendreLaCle()
+    {
+        Debug.Log("[Monstre] Couleurs réussies : il vient prendre la clé.");
+        monstreChambre.Jouer(clipCle);
+        float duree = Longueur(monstreChambre, clipCle);
+        float prise = Mathf.Clamp(momentPriseCle, 0f, duree);
+        if (sonPriseCle != null && sonPriseCle.clip != null) sonPriseCle.PlayDelayed(Mathf.Max(0f, prise - avanceSonPriseCle));
+
+        yield return new WaitForSeconds(prise);
+        Transform main = monstreChambre.Os(MonstreAnime.OsCles);
+        if (cleDeLaScene != null && main != null)
+        {
+            // Sa main est dessus : à partir de maintenant, la clé suit l'os (là où elle est, sans sauter).
+            clePosition = main.InverseTransformPoint(cleDeLaScene.position);
+            cleRotation = Quaternion.Inverse(main.rotation) * cleDeLaScene.rotation;
+            cleSuit = main;
+        }
+
+        yield return new WaitForSeconds(Mathf.Max(0f, duree - prise));
+        CleEmportee();   // partie avec lui, derrière la porte
+        clePrise = true;
+        priseDeLaCle = null;
+        Debug.Log("[Monstre] Il a pris la clé.");
+
+        // Les joueurs étaient lents : sa tête dans la porte (avancées déjà passées) arrive maintenant.
+        if (chambreEnAttente.Count > 0) rattrapageChambre = StartCoroutine(RattraperChambre());
+    }
+
+    IEnumerator RattraperChambre()
+    {
+        while (chambreEnAttente.Count > 0)
+        {
+            Avancee a = chambreEnAttente[0];
+            chambreEnAttente.RemoveAt(0);
+            bool derniere = chambreEnAttente.Count == 0;
+            monstreChambre.Jouer(a.chambre, derniere ? a.chambreEnsuite : null);
+            if (!derniere) yield return new WaitForSeconds(Longueur(monstreChambre, a.chambre));
+        }
+        rattrapageChambre = null;
+    }
+
+    void ArreterLaChambre()
+    {
+        if (cleSuit != null) CleEmportee();   // arrêté pendant qu'il l'emportait : elle part avec lui
+        if (priseDeLaCle != null) StopCoroutine(priseDeLaCle);
+        if (rattrapageChambre != null) StopCoroutine(rattrapageChambre);
+        priseDeLaCle = null;
+        rattrapageChambre = null;
+        chambreEnAttente.Clear();
+    }
+
+    IEnumerator FaireVictoire()
+    {
+        StopAllCoroutines();   // (cette victoire tourne dans EtapeFin : elle n'est pas arrêtée)
+        deroulement = null;
+        priseDeLaCle = null;
+        rattrapageChambre = null;
+        phase = Phase.Victoire;
+        Debug.Log("[Monstre] Victoire avant la fin du temps : coupure de courant, le monstre disparaît.");
+
+        Coupure noir = Coupure.Obtenir();
+        yield return noir.Clignoter(dureeClignotementVictoire);
+
+        if (monstreCouloir != null) monstreCouloir.Cacher();
+        if (monstreChambre != null) monstreChambre.Cacher();
+        if (cleSuit != null) CleEmportee();   // il l'avait dans la main : elle disparaît avec lui
+        Arreter(sonIntroCouloir);
+        Arreter(sonIntroChambre);
+        yield return new WaitForSeconds(dureeNoirVictoire);
+
+        yield return noir.Rallumer();
+        phase = Phase.Fini;
+    }
+
+    IEnumerator TempsFini(bool parOperateur)
+    {
+        if (!jumpscareQuandTempsFini && !parOperateur)
+        {
+            phase = Phase.Fini;
+            Debug.Log("[Monstre] Temps fini (pas de jumpscare : « Jumpscare Quand Temps Fini » est décoché).");
+            yield break;
+        }
+
+        phase = Phase.Jumpscare;
+        ArreterLaChambre();
+        Debug.Log(parOperateur ? "[Monstre] Ctrl+J : jumpscare, puis on recommence." : "[Monstre] Temps fini : jumpscare, puis on recommence.");
+
+        // Les caméras du jumpscare remplacent celles des joueurs, sur les mêmes écrans.
+        Coupure.Obtenir().Opacite = 0f;
+        if (decorJumpscare != null) decorJumpscare.SetActive(true);
+        ActiverEcrans ecrans = FindFirstObjectByType<ActiverEcrans>();
+        if (camerasJumpscare != null && camerasJumpscare.Length >= 2)
+        {
+            if (camerasJumpscare[0] != null) camerasJumpscare[0].targetDisplay = ActiverEcrans.Ecran(ActiverEcrans.Role.Chambre);
+            if (camerasJumpscare[1] != null) camerasJumpscare[1].targetDisplay = ActiverEcrans.Ecran(ActiverEcrans.Role.Corridor);
+            foreach (Camera camera in camerasJumpscare)
+            {
+                if (camera != null) camera.enabled = true;
+            }
+        }
+        if (ecrans != null)
+        {
+            if (ecrans.cameraChambre != null) ecrans.cameraChambre.enabled = false;
+            if (ecrans.cameraCorridor != null) ecrans.cameraCorridor.enabled = false;
+        }
+        if (monstreCouloir != null) monstreCouloir.Cacher();
+        if (monstreChambre != null) monstreChambre.Cacher();
+        Arreter(sonIntroCouloir);
+        Arreter(sonIntroChambre);
+
+        // Le monstre surgit (son marqueur son_jumpscare joue le son).
+        float duree = 0f;
+        if (monstreJumpscare != null)
+        {
+            monstreJumpscare.Jouer(clipJumpscare);
+            duree = Longueur(monstreJumpscare, clipJumpscare);
+        }
+        if (sonJumpscare != null && sonJumpscare.clip != null) duree = Mathf.Max(duree, sonJumpscare.clip.length);
+        yield return new WaitForSeconds(duree + secondesApresJumpscare);
+
+        // Noir, puis on recommence au début (la scène est rechargée : tout revient comme avant).
+        Coupure.Obtenir().Noir();
+        yield return null;
+        phase = Phase.Fini;
+        if (GestionnaireEtapes.Instance != null) GestionnaireEtapes.Instance.Recommencer();
+    }
+
+
+    // ======================= Outils =======================
+
+    static bool SceneVisible()
+    {
+        GestionnaireEtapes jeu = GestionnaireEtapes.Instance;
+        return jeu != null && jeu.Etapes != null && jeu.IndexActuel >= 1 && !Capteurs.EnPause && !EcranTitre.EstAffiche;
+    }
+
+    float TempsRestant()
+    {
+        int restantes = Mathf.Max(0, avancees.Length - avancee);
+        return Mathf.Max(0f, heureProchaine - Time.time) + restantes * secondesParAvancee;
+    }
+
+    static float Longueur(MonstreAnime monstre, string clip) => monstre != null ? monstre.Longueur(clip) : 0f;
+
+    static void Jouer(AudioSource son)
+    {
+        if (son != null && son.clip != null) son.Play();
+    }
+
+    static void Arreter(AudioSource son)
+    {
+        if (son != null) son.Stop();
+    }
+}

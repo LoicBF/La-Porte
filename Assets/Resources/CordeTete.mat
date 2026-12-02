@@ -63,7 +63,7 @@ Material:
     - _LightingDynamic: 1
     - _LightingMode: 1
     - _PrecisionColorOverrideMode: 0
-    - _PrecisionGeometryOverrideMode: 0
+    - _PrecisionGeometryOverrideMode: 1
     - _PrecisionGeometryWeight: 1
     - _Reflection: 0
     - _ReflectionBlendMode: 0

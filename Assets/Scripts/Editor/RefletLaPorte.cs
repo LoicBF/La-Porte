@@ -6,8 +6,11 @@ using HauntedPSX.RenderPipelines.PSX.Editor;
 /// <summary>
 /// Menu « La Porte → Ajouter le reflet sur la clé ».
 ///
-/// Crée l'objet « Reflet (Key) » sur le dessus de la clé, avec le script RefletIndice (qui suit la clé),
-/// et le matériau Assets/Materials/Reflet.mat (PSX non éclairé, additif : le noir est invisible).
+/// Met un reflet sur le dessus de la clé PENDUE À SA CORDE (« Clé du concierge », CleSurCorde), avec le script
+/// RefletIndice (qui suit la clé, et ne flashe que quand elle pend, visible), et le matériau Assets/Materials/Reflet.mat
+/// (PSX non éclairé, additif : le noir est invisible).
+/// S'il reste le reflet de l'ancienne clé du décor (« Key », cachée), il est déplacé sur la clé pendue avec ses réglages.
+/// Sans clé pendue dans la scène : le reflet va sur « Key ».
 ///
 /// Marche aussi pour un autre objet : le SÉLECTIONNER dans la Hierarchy avant de lancer le menu.
 /// Annulable avec Ctrl+Z. Ensuite : déplacer l'objet du reflet à l'endroit voulu sur la clé, puis Ctrl+S.
@@ -21,9 +24,10 @@ public static class RefletLaPorte
     static void Ajouter()
     {
         GameObject cible = Selection.activeGameObject;
-        if (cible == null || cible.GetComponentInChildren<Renderer>() == null || cible.GetComponent<RefletIndice>() != null)
+        if (cible == null || cible.GetComponentInChildren<Renderer>(true) == null || cible.GetComponent<RefletIndice>() != null)
         {
-            cible = TrouverDansLaScene(NomCle);
+            CleSurCorde pendue = Object.FindFirstObjectByType<CleSurCorde>(FindObjectsInactive.Include);
+            cible = pendue != null ? pendue.gameObject : TrouverDansLaScene(NomCle);
         }
 
         if (cible == null)
@@ -34,7 +38,8 @@ public static class RefletLaPorte
             return;
         }
 
-        foreach (RefletIndice existant in Object.FindObjectsByType<RefletIndice>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        RefletIndice[] reflets = Object.FindObjectsByType<RefletIndice>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (RefletIndice existant in reflets)
         {
             if (existant.suivre == cible.transform)
             {
@@ -50,19 +55,44 @@ public static class RefletLaPorte
         Undo.SetCurrentGroupName("Ajouter le reflet");
         int groupeUndo = Undo.GetCurrentGroup();
 
-        var objet = new GameObject($"Reflet ({cible.name})");
-        Undo.RegisterCreatedObjectUndo(objet, "Créer le reflet");
-        objet.transform.position = new Vector3(bornes.center.x, bornes.max.y, bornes.center.z);   // sur le dessus
+        // L'ancien reflet de la clé du décor (« Key ») : déplacé sur la clé pendue, avec ses réglages.
+        RefletIndice ancien = null;
+        if (cible.GetComponent<CleSurCorde>() != null)
+        {
+            foreach (RefletIndice existant in reflets)
+            {
+                if (existant.suivre != null && existant.suivre.name == NomCle) { ancien = existant; break; }
+            }
+        }
 
-        RefletIndice reflet = objet.AddComponent<RefletIndice>();
+        GameObject objet;
+        RefletIndice reflet;
+        if (ancien != null)
+        {
+            objet = ancien.gameObject;
+            reflet = ancien;
+            Undo.RecordObject(objet, "Déplacer le reflet");
+            Undo.RecordObject(objet.transform, "Déplacer le reflet");
+            Undo.RecordObject(reflet, "Déplacer le reflet");
+            objet.name = $"Reflet ({cible.name})";
+        }
+        else
+        {
+            objet = new GameObject($"Reflet ({cible.name})");
+            Undo.RegisterCreatedObjectUndo(objet, "Créer le reflet");
+            reflet = objet.AddComponent<RefletIndice>();
+        }
+
+        objet.transform.position = new Vector3(bornes.center.x, bornes.max.y, bornes.center.z);   // sur le dessus
         reflet.suivre = cible.transform;
-        reflet.materiau = Materiau();
+        if (reflet.materiau == null) reflet.materiau = Materiau();
+        EditorUtility.SetDirty(reflet);
 
         Undo.CollapseUndoOperations(groupeUndo);
         Selection.activeGameObject = objet;
         EditorSceneManager.MarkSceneDirty(objet.scene);
 
-        Debug.Log($"[Reflet] ✔ « {objet.name} » créé sur « {cible.name} ». " +
+        Debug.Log($"[Reflet] ✔ « {objet.name} » {(ancien != null ? "déplacé (ancien reflet de « Key », mêmes réglages)" : "créé")} sur « {cible.name} ». " +
                   "Déplacez-le à l'endroit voulu sur l'objet (l'étoile jaune), réglez-le dans l'Inspector, puis Ctrl+S.", objet);
     }
 
@@ -75,13 +105,28 @@ public static class RefletLaPorte
         return null;
     }
 
+    /// <summary>
+    /// La boîte de l'objet dans le monde, calculée à partir de ses maillages : marche aussi pour un objet caché
+    /// (la clé pendue l'est jusqu'à l'étape Fin; les Renderer cachés n'ont pas de boîte).
+    /// </summary>
     static Bounds Bornes(GameObject objet)
     {
-        Renderer[] rendus = objet.GetComponentsInChildren<Renderer>();
-        if (rendus.Length == 0) return new Bounds(objet.transform.position, Vector3.one * 0.1f);
+        bool trouve = false;
+        Bounds bornes = new Bounds(objet.transform.position, Vector3.one * 0.1f);
 
-        Bounds bornes = rendus[0].bounds;
-        foreach (Renderer rendu in rendus) bornes.Encapsulate(rendu.bounds);
+        foreach (MeshFilter filtre in objet.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filtre.sharedMesh == null) continue;
+            Bounds local = filtre.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 coin = local.center + Vector3.Scale(local.extents,
+                    new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                Vector3 monde = filtre.transform.TransformPoint(coin);
+                if (!trouve) { bornes = new Bounds(monde, Vector3.zero); trouve = true; }
+                else bornes.Encapsulate(monde);
+            }
+        }
         return bornes;
     }
 

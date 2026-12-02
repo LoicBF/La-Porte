@@ -67,6 +67,13 @@ public class TetesQuiTombent : MonoBehaviour
     [Tooltip("Vitesse de rotation (tours/s) donnée autour de la corde par un coup de heurtoir, pour voir les côtés.")]
     public float rotationHeurtoir = 0.4f;
 
+    [Header("Remontée (étape « 4 - Porte ouverte »)")]
+    [Tooltip("Durée (secondes) de la remontée d'une tête dans la ventilation, tirée par sa corde.")]
+    public float dureeRemontee = 4f;
+
+    [Tooltip("Temps (secondes) entre le départ de deux têtes qui remontent (0 = ensemble).")]
+    public float decalageRemontee = 0.4f;
+
     [Header("Son")]
     [Tooltip("La séquence complète de Gabriel (vent-tete-tombe) : coups dans la vent, charnière, corde qui se tend.\n" +
              "Jouée UNE seule fois, au début de l'étape, en même temps que l'animation de la vent (début de la Timeline).\n" +
@@ -146,6 +153,56 @@ public class TetesQuiTombent : MonoBehaviour
                 tete.corps.angularVelocity = Vector3.zero;
             }
         }
+    }
+
+    /// <summary>
+    /// Étape Fin : les têtes remontent doucement dans la ventilation, tirées par leur corde, puis disparaissent.
+    /// À utiliser avec « yield return » : se termine quand la dernière tête est rentrée.
+    /// </summary>
+    public IEnumerator Remonter()
+    {
+        List<TeteCreee> pendues = tetes.FindAll(t => t.lachee && t.objet != null && t.objet.activeInHierarchy);
+        if (pendues.Count == 0) yield break;
+
+        int finies = 0;
+        for (int i = 0; i < pendues.Count; i++)
+        {
+            StartCoroutine(RemonterUne(pendues[i], i * decalageRemontee, () => finies++));
+        }
+        while (finies < pendues.Count) yield return null;
+    }
+
+    IEnumerator RemonterUne(TeteCreee tete, float attente, System.Action quandFini)
+    {
+        if (attente > 0f) yield return new WaitForSeconds(attente);
+
+        // Plus de physique : c'est la corde qui la tire, en ligne droite vers le point d'attache.
+        if (tete.corps != null)
+        {
+            tete.corps.linearVelocity = Vector3.zero;
+            tete.corps.angularVelocity = Vector3.zero;
+            tete.corps.isKinematic = true;
+            tete.corps.interpolation = RigidbodyInterpolation.None;
+        }
+
+        // Le dessus de la tête (où la corde est nouée) remonte en ligne droite le long de la corde,
+        // jusqu'à ce que la tête soit cachée dans la ventilation, comme avant sa chute (son centre à l'emplacement).
+        // La tête garde son orientation : elle monte sans tourner.
+        Transform objet = tete.objet.transform;
+        Vector3 noeudDepart = objet.TransformPoint(tete.pointDAttache);
+        Vector3 noeudArrivee = tete.emplacement.position + Vector3.up * tete.demiHauteur;
+        Vector3 duNoeudALObjet = objet.position - noeudDepart;
+
+        for (float t = 0f; t < dureeRemontee; t += Time.deltaTime)
+        {
+            float x = Mathf.SmoothStep(0f, 1f, t / dureeRemontee);   // démarre et s'arrête doucement
+            objet.position = Vector3.Lerp(noeudDepart, noeudArrivee, x) + duNoeudALObjet;
+            yield return null;
+        }
+        tete.lachee = false;
+        if (tete.corde != null) tete.corde.enabled = false;
+        tete.objet.SetActive(false);
+        quandFini();
     }
 
     /// <summary>Un coup de heurtoir : chaque tête tombée est poussée et tourne sur elle-même.</summary>

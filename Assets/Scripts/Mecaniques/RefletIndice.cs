@@ -6,11 +6,14 @@ using UnityEngine;
 ///
 /// Le reflet apparaît là où est CET objet (le déplacer = choisir l'endroit sur la clé).
 /// Il est tourné vers la caméra la plus proche et attend pendant l'écran titre.
+/// Il ne flashe que si l'objet suivi est visible : la clé pendue à sa corde brille seulement à l'étape Fin,
+/// une fois tombée, et s'arrête quand le concierge l'a dans la main.
 ///
 /// Le menu « La Porte → Ajouter le reflet sur la clé » crée l'objet et le matériau.
 /// Pour un flash à un moment précis (événement d'une étape, Timeline...) : appeler Flasher().
 /// Pour tester : en Play, clic droit sur le composant → « Flasher maintenant ».
 /// </summary>
+[DefaultExecutionOrder(100)]   // après CleSurCorde (qui balance la clé) : le reflet colle à la clé, sans image de retard
 public class RefletIndice : MonoBehaviour
 {
     [Tooltip("Décocher pour arrêter les flashs.")]
@@ -60,6 +63,7 @@ public class RefletIndice : MonoBehaviour
     int flashsRestants;          // dans la série en cours
     float progression = -1f;     // 0 → 1 pendant un flash, -1 = pas de flash
     float angleDepart;
+    float tailleCourante, angleCourant;   // de l'étoile pendant un flash (placée dans LateUpdate)
 
     static readonly int IdCouleur = Shader.PropertyToID("_MainColor");
     static readonly int IdTexture = Shader.PropertyToID("_MainTex");
@@ -89,8 +93,22 @@ public class RefletIndice : MonoBehaviour
             return;
         }
 
-        if (suivre != null) decalageSurLObjet = suivre.InverseTransformPoint(transform.position);
+        if (suivre != null)
+        {
+            decalageSurLObjet = suivre.InverseTransformPoint(transform.position);
+            cleSuivie = suivre.GetComponent<CleSurCorde>();
+        }
         Construire();
+    }
+
+    CleSurCorde cleSuivie;
+
+    /// <summary>L'objet suivi se voit : il est affiché (et, pour la clé, elle pend encore à sa corde).</summary>
+    bool SuiviVisible()
+    {
+        if (suivre == null) return true;
+        if (!suivre.gameObject.activeInHierarchy) return false;
+        return cleSuivie == null || !cleSuivie.Tenue;
     }
 
     void Construire()
@@ -118,6 +136,13 @@ public class RefletIndice : MonoBehaviour
     {
         if (rendu == null) { if (materiau != null) Construire(); return; }   // sécurité
 
+        // La clé disparaît ou le concierge la prend pendant un flash : il s'éteint tout de suite.
+        if (progression >= 0f && !SuiviVisible())
+        {
+            progression = -1f;
+            rendu.enabled = false;
+        }
+
         if (progression >= 0f) AvancerLeFlash();
         else Planifier();
     }
@@ -125,7 +150,7 @@ public class RefletIndice : MonoBehaviour
     /// <summary>Décide quand faire le prochain flash. Toujours actif : ça ne s'arrête jamais tout seul.</summary>
     void Planifier()
     {
-        if (!actif || Capteurs.EnPause)
+        if (!actif || Capteurs.EnPause || !SuiviVisible())
         {
             prochainFlash = -1f;   // on repartira avec le petit délai quand ce sera de nouveau possible
             flashsRestants = 0;
@@ -171,14 +196,18 @@ public class RefletIndice : MonoBehaviour
             ? Mathf.SmoothStep(0f, 1f, t / MomentDuMaximum)
             : 1f - Mathf.SmoothStep(0f, 1f, (t - MomentDuMaximum) / (1f - MomentDuMaximum));
 
-        Placer(Mathf.Lerp(0.4f, 1f, force) * tailleEtoile, angleDepart + Rotation * t);
+        tailleCourante = Mathf.Lerp(0.4f, 1f, force) * tailleEtoile;
+        angleCourant = angleDepart + Rotation * t;
+        Placer(tailleCourante, angleCourant);
         proprietes.SetColor(IdCouleur, couleur * (brillance * force));
         rendu.SetPropertyBlock(proprietes);
     }
 
+    // Après que la clé a bougé pour cette image (elle se balance) : le reflet et l'étoile se recalent dessus.
     void LateUpdate()
     {
         if (suivre != null) transform.position = suivre.TransformPoint(decalageSurLObjet);
+        if (progression >= 0f && etoile != null) Placer(tailleCourante, angleCourant);
     }
 
     /// <summary>Met l'étoile à sa place, tournée vers la caméra, à la bonne taille.</summary>

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -6,7 +7,10 @@ using UnityEngine;
 /// « HELP WANTED » de cette tête (et son numéro) sur la couverture.
 ///
 /// À chaque partie, ReglagesJeu choisit les têtes qui tombent. Les journaux de CES têtes tombent de la
-/// bibliothèque sur la table, couverture vers le haut, dans l'ordre de chute des têtes; les autres restent rangés.
+/// bibliothèque sur la table, couverture vers le haut, en même temps que leur tête. Des LEURRES tombent avec
+/// eux (les journaux d'autres têtes, au hasard) pour remplir toutes les arrivées : 4 journaux sur la table,
+/// dont 2 seulement sont les bons. Chaque leurre tombe en même temps qu'une des têtes, et les places sont
+/// tirées au hasard : on ne peut pas deviner les bons journaux par leur place ou leur moment.
 /// Le journal glisse hors de l'étagère, tombe en tournant et rebondit un peu sur la table.
 ///
 /// Chiffres phosphorescents : le numéro est peint par-dessus le visage (texture d'émission du matériau).
@@ -15,7 +19,8 @@ using UnityEngine;
 /// Éclairée, la pièce montre les visages; dans le noir, les numéros.
 ///
 ///   - « Journaux » : un par tête, DANS LE MÊME ORDRE que ReglagesJeu → Tetes.
-///   - « Arrivées » : où les journaux atterrissent (objets vides sur la table), dans l'ordre de chute.
+///   - « Arrivées » : où les journaux atterrissent (objets vides sur la table), une par journal qui tombe
+///     (ReglagesJeu.NombreDeJournauxSurLaTable). On peut les déplacer à la main; aucun journal ne doit en toucher un autre.
 ///     La flèche bleue (avant) d'une arrivée = le haut de l'affiche : la tourner vers le fond de la pièce
 ///     pour que l'affiche se lise à l'endroit depuis la caméra de la pièce.
 ///   - Sélectionner cet objet (ou une arrivée) pour voir dans la Scene, en jaune, le journal posé à chaque arrivée.
@@ -28,8 +33,18 @@ public class JournauxQuiTombent : MonoBehaviour
     [Tooltip("Un journal par tête, dans le même ordre que ReglagesJeu → Tetes.")]
     public Transform[] journaux = new Transform[0];
 
-    [Tooltip("Où les journaux atterrissent sur la table, dans l'ordre de chute. Flèche bleue = haut de l'affiche.")]
+    [Tooltip("Où les journaux atterrissent sur la table : une par journal qui tombe (les têtes tombées + les leurres).\n" +
+             "Flèche bleue = haut de l'affiche.")]
     public Transform[] arrivees = new Transform[0];
+
+    [Header("Leurres")]
+    [Tooltip("Coché : à chaque partie, chaque journal reçoit une arrivée au hasard (on ne devine pas les bons par leur place).\n" +
+             "Décoché : les journaux des têtes tombées vont sur les premières arrivées (dans l'ordre de chute), les leurres sur les autres.")]
+    public bool placesAuHasard = true;
+
+    [Tooltip("Les journaux qui tombent au même moment (le bon et un leurre) partent chacun avec un petit retard au hasard,\n" +
+             "de 0 à ce nombre de secondes : on ne devine pas le bon par l'ordre. 0 = exactement ensemble.")]
+    public float ecartDansLaPaire = 0.3f;
 
     [Header("Rythme")]
     [Tooltip("Coché : chaque journal tombe EN MÊME TEMPS que sa tête dans le corridor (mêmes délais que « Têtes qui tombent »);\n" +
@@ -111,6 +126,12 @@ public class JournauxQuiTombent : MonoBehaviour
     bool[] tombe;
     bool prepare;
 
+    // Cette partie : les journaux qui vont sur la table (ceux des têtes tombées dans l'ordre de chute, puis les leurres),
+    // l'arrivée de chacun, et avec quelle tête il tombe (0 = la 1re).
+    int[] aPoser = new int[0];
+    int[] place = new int[0];
+    int[] moment = new int[0];
+
     static readonly int idCouleurEmission = Shader.PropertyToID("_EmissionColor");
     MaterialPropertyBlock bloc;
     float charge = 1f;   // la peinture phosphorescente : 1 = chargée, baisse dans le noir
@@ -161,7 +182,7 @@ public class JournauxQuiTombent : MonoBehaviour
     }
 
 
-    /// <summary>Au début de l'étape : les journaux des têtes tombées tombent sur la table, un après l'autre.</summary>
+    /// <summary>Au début de l'étape : les journaux (bons et leurres) tombent sur la table, avec les têtes.</summary>
     public void Lacher()
     {
         if (!Preparer()) return;
@@ -169,19 +190,18 @@ public class JournauxQuiTombent : MonoBehaviour
         StartCoroutine(LacherUnAUn());
     }
 
-    /// <summary>On saute l'étape : les journaux des têtes tombées sont mis tout de suite sur la table.</summary>
+    /// <summary>On saute l'étape : les journaux (bons et leurres) sont mis tout de suite sur la table.</summary>
     public void PoserSurLaTable()
     {
         if (!Preparer()) return;
         StopAllCoroutines();
 
-        int[] tombees = ReglagesJeu.Instance.TetesTombees;
-        for (int i = 0; i < tombees.Length; i++)
+        for (int i = 0; i < aPoser.Length; i++)
         {
-            if (!Valide(tombees[i], i)) continue;
-            PoseFinale(tombees[i], arrivees[i], out Vector3 position, out Quaternion rotation);
-            journaux[tombees[i]].SetPositionAndRotation(position, rotation);
-            tombe[tombees[i]] = true;
+            if (!Valide(i)) continue;
+            PoseFinale(aPoser[i], arrivees[place[i]], out Vector3 position, out Quaternion rotation);
+            journaux[aPoser[i]].SetPositionAndRotation(position, rotation);
+            tombe[aPoser[i]] = true;
         }
     }
 
@@ -201,19 +221,28 @@ public class JournauxQuiTombent : MonoBehaviour
         }
         yield return new WaitForSeconds(avant);
 
-        int[] tombees = ReglagesJeu.Instance.TetesTombees;
-        for (int i = 0; i < tombees.Length; i++)
+        // Un moment par tête qui tombe : son journal ET les leurres de ce moment partent ensemble
+        // (chacun avec un petit retard au hasard, pour qu'on ne devine pas le bon par l'ordre).
+        int moments = ReglagesJeu.Instance.TetesTombees.Length;
+        bool avecLeurres = aPoser.Length > moments;
+        for (int m = 0; m < moments; m++)
         {
-            if (!Valide(tombees[i], i) || tombe[tombees[i]]) continue;
+            for (int i = 0; i < aPoser.Length; i++)
+            {
+                if (moment[i] != m || !Valide(i) || tombe[aPoser[i]]) continue;
 
-            tombe[tombees[i]] = true;
-            StartCoroutine(Tomber(journaux[tombees[i]], tombees[i], arrivees[i]));
+                tombe[aPoser[i]] = true;
+                float retard = avecLeurres ? Random.Range(0f, Mathf.Max(ecartDansLaPaire, 0f)) : 0f;
+                StartCoroutine(Tomber(journaux[aPoser[i]], aPoser[i], arrivees[place[i]], retard));
+            }
             yield return new WaitForSeconds(entre);
         }
     }
 
-    IEnumerator Tomber(Transform journal, int index, Transform arrivee)
+    IEnumerator Tomber(Transform journal, int index, Transform arrivee, float retard)
     {
+        if (retard > 0f) yield return new WaitForSeconds(retard);
+
         Vector3 depart = journal.position;
         Quaternion rotationDepart = journal.rotation;
         PoseFinale(index, arrivee, out Vector3 positionFinale, out Quaternion rotationFinale);
@@ -314,13 +343,77 @@ public class JournauxQuiTombent : MonoBehaviour
         {
             Debug.LogError($"[Journaux] {nombre} journaux tombent, mais il n'y a que {arrivees.Length} arrivées sur « {name} ».");
         }
+        else if (arrivees.Length < ReglagesJeu.NombreDeJournauxSurLaTable)
+        {
+            Debug.LogWarning($"[Journaux] Seulement {arrivees.Length} arrivées sur « {name} » (il en faut {ReglagesJeu.NombreDeJournauxSurLaTable}) : " +
+                             "moins de leurres. Menu « La Porte → Brancher les journaux » pour ajouter les places manquantes.");
+        }
+
+        ChoisirLesJournaux();
         return true;
     }
 
-    bool Valide(int index, int ordre)
+    /// <summary>
+    /// Les journaux qui vont sur la table cette partie : ceux des têtes tombées (ordre de chute), puis des leurres
+    /// (d'autres têtes, au hasard) jusqu'à remplir les arrivées. Chacun reçoit une arrivée (au hasard si
+    /// « Places Au Hasard ») et le moment où il tombe : chaque leurre tombe avec une des têtes, à tour de rôle.
+    /// </summary>
+    void ChoisirLesJournaux()
     {
-        return index < journaux.Length && journaux[index] != null && index < mesures.Length && mesures[index].epaisseur > 0f
-               && ordre < arrivees.Length && arrivees[ordre] != null;
+        ReglagesJeu reglages = ReglagesJeu.Instance;
+        int[] tombees = reglages.TetesTombees;
+
+        List<int> liste = new List<int>();
+        foreach (int t in tombees) if (t < journaux.Length) liste.Add(t);
+        int bons = liste.Count;
+
+        List<int> autres = new List<int>();
+        for (int i = 0; i < journaux.Length; i++)
+        {
+            if (journaux[i] != null && !liste.Contains(i)) autres.Add(i);
+        }
+        Melanger(autres);
+        for (int k = 0; liste.Count < arrivees.Length && k < autres.Count; k++) liste.Add(autres[k]);
+
+        List<int> places = new List<int>();
+        for (int i = 0; i < arrivees.Length; i++) places.Add(i);
+        if (placesAuHasard) Melanger(places);
+
+        int n = Mathf.Min(liste.Count, places.Count);
+        aPoser = new int[n];
+        place = new int[n];
+        moment = new int[n];
+        string leurres = "";
+        for (int i = 0; i < n; i++)
+        {
+            aPoser[i] = liste[i];
+            place[i] = places[i];
+            moment[i] = i < bons || bons == 0 ? i : (i - bons) % bons;
+            if (i >= bons && aPoser[i] < reglages.tetes.Length)
+            {
+                Tete tete = reglages.tetes[aPoser[i]];
+                leurres += (leurres.Length > 0 ? ", " : "") + $"{tete.description} ({tete.numero})";
+            }
+        }
+        if (leurres.Length > 0) Debug.Log($"[Journaux] Leurres sur la table : {leurres}");
+    }
+
+    /// <summary>Met la liste dans un ordre au hasard (mélange de Fisher-Yates).</summary>
+    static void Melanger(List<int> liste)
+    {
+        for (int i = liste.Count - 1; i > 0; i--)
+        {
+            int j = Random.Range(0, i + 1);
+            (liste[i], liste[j]) = (liste[j], liste[i]);
+        }
+    }
+
+    /// <summary>Le i-ème journal à poser (aPoser[i]) peut aller sur son arrivée (place[i]).</summary>
+    bool Valide(int i)
+    {
+        int journal = aPoser[i], arrivee = place[i];
+        return journal < journaux.Length && journaux[journal] != null && journal < mesures.Length && mesures[journal].epaisseur > 0f
+               && arrivee < arrivees.Length && arrivees[arrivee] != null;
     }
 
     /// <summary>Mesure chaque journal (couverture, haut de l'affiche, dimensions). Appelé par le menu, et dans l'éditeur.</summary>

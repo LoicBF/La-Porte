@@ -1,0 +1,838 @@
+{
+  "contrat": 1,
+  "note": "Généré par 2_verifier_et_exporter.py et lu par Unity (La Porte). Ne pas modifier à la main.",
+  "exporte_le": "2026-12-01T15:35:11",
+  "blender": "5.2.2 LTS",
+  "fichier_blend": "Monstre1.blend",
+  "fichier_fbx": "Monstre.fbx",
+  "fps": 30.0,
+  "armature": "Rig_Monstre",
+  "os_racine": "Racine",
+  "os_tete": "Tete",
+  "os_cles": "Cles",
+  "objet_cles": "Mesh_Cles",
+  "conversion_blender_vers_unity": "unity = (-x, z, -y)",
+  "os": [
+    "Racine",
+    "IK_Jenous.R",
+    "IK_Pied.R",
+    "IK_Arriere_pied.R",
+    "Pier.R",
+    "avantpier.R",
+    "orteile.R",
+    "IK_Orteil.R",
+    "IK_Jenous.L",
+    "IK_Pied.L",
+    "IK_Arriere_pied.L",
+    "Pier.L",
+    "avantpier.L",
+    "orteile.L",
+    "IK_Orteil.L",
+    "IK_Main.R",
+    "IK_Coude.R",
+    "IK_Main.L",
+    "IK_Pouce.L",
+    "IK_Doigt_A.L",
+    "IK_Doigt_B.L",
+    "Pole_Doigt_A.L",
+    "Pole_Doigt_B.L",
+    "Pole_Pouce.L",
+    "IK_Coude.L",
+    "Bassin",
+    "Bone",
+    "Bone.001",
+    "Bone.002",
+    "Bone.003",
+    "Tete",
+    "IK_Tete",
+    "epole.R",
+    "avantbras.R",
+    "Bras.R",
+    "Bras.R.001",
+    "epole.L",
+    "avantbras.L",
+    "Bras.L",
+    "Main",
+    "Bras.L.001",
+    "Bras.L.008",
+    "Bras.L.009",
+    "Bras.L.010",
+    "Bras.L.002",
+    "Bras.L.007",
+    "Bras.L.011",
+    "Bras.L.012",
+    "Bras.L.003",
+    "Bras.L.004",
+    "Bras.L.005",
+    "Bras.L.006",
+    "Cles",
+    "basin.R",
+    "cuice.R",
+    "Femur.R",
+    "basin.L",
+    "cuice.L",
+    "Femur.L",
+    "Cles_Pose"
+  ],
+  "objets": [
+    "avantBras.R.006",
+    "avantBras.R.007",
+    "bras.R.006",
+    "bras.R.007",
+    "Cube.011",
+    "Cube.013",
+    "Latete.004",
+    "Left_arm.009",
+    "Left_arm.010",
+    "Main.003",
+    "Mesh_Cles",
+    "Os.003",
+    "Right_forearm.009",
+    "Right_forearm.010",
+    "Torso.005"
+  ],
+  "clips": [
+    {
+      "nom": "Cles_Table",
+      "clip_fbx": "Rig_Monstre|Cles_Table",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 74,
+      "frames_dans_le_clip": [
+        0,
+        74
+      ],
+      "duree_s": 2.467,
+      "marqueurs": [],
+      "cles_visibles": [
+        [
+          0.0,
+          2.467
+        ]
+      ],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [],
+        "Camera Room": [
+          [
+            0.0,
+            2.467
+          ]
+        ]
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Attente1_Boucle",
+      "clip_fbx": "Rig_Monstre|Couloir_Attente1_Boucle",
+      "boucle": true,
+      "frame_debut": 0,
+      "frame_fin": 90,
+      "frames_dans_le_clip": [
+        0,
+        90
+      ],
+      "duree_s": 3.0,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            3.0
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Attente2_Boucle",
+      "clip_fbx": "Rig_Monstre|Couloir_Attente2_Boucle",
+      "boucle": true,
+      "frame_debut": 0,
+      "frame_fin": 90,
+      "frames_dans_le_clip": [
+        0,
+        90
+      ],
+      "duree_s": 3.0,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            3.0
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Attente3_Boucle",
+      "clip_fbx": "Rig_Monstre|Couloir_Attente3_Boucle",
+      "boucle": true,
+      "frame_debut": 0,
+      "frame_fin": 90,
+      "frames_dans_le_clip": [
+        0,
+        90
+      ],
+      "duree_s": 3.0,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            3.0
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Attente4_Boucle",
+      "clip_fbx": "Rig_Monstre|Couloir_Attente4_Boucle",
+      "boucle": true,
+      "frame_debut": 0,
+      "frame_fin": 90,
+      "frames_dans_le_clip": [
+        0,
+        90
+      ],
+      "duree_s": 3.0,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            3.0
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Etape1",
+      "clip_fbx": "Rig_Monstre|Couloir_Etape1",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 48,
+      "frames_dans_le_clip": [
+        0,
+        48
+      ],
+      "duree_s": 1.6,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            1.6
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Etape2",
+      "clip_fbx": "Rig_Monstre|Couloir_Etape2",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 66,
+      "frames_dans_le_clip": [
+        0,
+        66
+      ],
+      "duree_s": 2.2,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            2.2
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Etape3",
+      "clip_fbx": "Rig_Monstre|Couloir_Etape3",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 68,
+      "frames_dans_le_clip": [
+        0,
+        68
+      ],
+      "duree_s": 2.267,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            2.267
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Couloir_Etape4",
+      "clip_fbx": "Rig_Monstre|Couloir_Etape4",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 65,
+      "frames_dans_le_clip": [
+        0,
+        65
+      ],
+      "duree_s": 2.167,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            2.167
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    {
+      "nom": "Debut_Piece",
+      "clip_fbx": "Rig_Monstre|Debut_Piece",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 167,
+      "frames_dans_le_clip": [
+        0,
+        167
+      ],
+      "duree_s": 5.567,
+      "marqueurs": [
+        {
+          "nom": "son_pas",
+          "frame": 75,
+          "temps_s": 2.5
+        },
+        {
+          "nom": "son_pas",
+          "frame": 90,
+          "temps_s": 3.0
+        },
+        {
+          "nom": "son_pas",
+          "frame": 105,
+          "temps_s": 3.5
+        },
+        {
+          "nom": "son_pas",
+          "frame": 120,
+          "temps_s": 4.0
+        },
+        {
+          "nom": "son_pas",
+          "frame": 135,
+          "temps_s": 4.5
+        },
+        {
+          "nom": "son_pas",
+          "frame": 150,
+          "temps_s": 5.0
+        },
+        {
+          "nom": "son_pas",
+          "frame": 165,
+          "temps_s": 5.5
+        },
+        {
+          "nom": "son_pas",
+          "frame": 180,
+          "temps_s": 6.0
+        }
+      ],
+      "cles_visibles": [
+        [
+          0.0,
+          5.567
+        ]
+      ],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [],
+        "Camera Room": [
+          [
+            0.0,
+            5.567
+          ]
+        ]
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "nom": "Jumpscare",
+      "clip_fbx": "Rig_Monstre|Jumpscare",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 47,
+      "frames_dans_le_clip": [
+        0,
+        47
+      ],
+      "duree_s": 1.567,
+      "marqueurs": [
+        {
+          "nom": "son_jumpscare",
+          "frame": 0,
+          "temps_s": 0.0
+        }
+      ],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          -19.994,
+          -2.318,
+          0.7
+        ],
+        "fin": [
+          -19.994,
+          -0.177,
+          1.313
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "nom": "Piece_Attente4_Boucle",
+      "clip_fbx": "Rig_Monstre|Piece_Attente4_Boucle",
+      "boucle": true,
+      "frame_debut": 0,
+      "frame_fin": 90,
+      "frames_dans_le_clip": [
+        0,
+        90
+      ],
+      "duree_s": 3.0,
+      "marqueurs": [],
+      "cles_visibles": [
+        [
+          0.0,
+          3.0
+        ]
+      ],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [],
+        "Camera Room": [
+          [
+            0.0,
+            3.0
+          ]
+        ]
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "nom": "Piece_Etape3",
+      "clip_fbx": "Rig_Monstre|Piece_Etape3",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 62,
+      "frames_dans_le_clip": [
+        0,
+        62
+      ],
+      "duree_s": 2.067,
+      "marqueurs": [],
+      "cles_visibles": [
+        [
+          0.0,
+          2.067
+        ]
+      ],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [],
+        "Camera Room": [
+          [
+            0.0,
+            2.067
+          ]
+        ]
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "nom": "Piece_Etape4",
+      "clip_fbx": "Rig_Monstre|Piece_Etape4",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 110,
+      "frames_dans_le_clip": [
+        0,
+        110
+      ],
+      "duree_s": 3.667,
+      "marqueurs": [],
+      "cles_visibles": [
+        [
+          0.0,
+          3.667
+        ]
+      ],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [],
+        "Camera Room": [
+          [
+            0.0,
+            3.667
+          ]
+        ]
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          -3.021
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    {
+      "nom": "Porte_Repart",
+      "clip_fbx": "Rig_Monstre|Porte_Repart",
+      "boucle": false,
+      "frame_debut": 0,
+      "frame_fin": 155,
+      "frames_dans_le_clip": [
+        0,
+        155
+      ],
+      "duree_s": 5.167,
+      "marqueurs": [],
+      "cles_visibles": [],
+      "dans_le_cadre": {
+        "CAM_Oeilleton_Couloir": [
+          [
+            0.0,
+            5.167
+          ]
+        ],
+        "Camera Room": []
+      },
+      "racine_unity": {
+        "debut": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "fin": [
+          0.0,
+          0.0,
+          12.12
+        ],
+        "regarde_vers_debut": [
+          0.0,
+          0.0,
+          -1.0
+        ],
+        "regarde_vers_fin": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    }
+  ]
+}

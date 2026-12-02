@@ -16,8 +16,10 @@ using UnityEngine.Events;
 ///      le chiffre phosphorescent Chiffre_47_Moustachu.png) et « Journal_tranche » (les côtés, couleur papier).
 ///      Refaire le menu après avoir changé un numéro ou une affiche.
 ///   2. « Journaux qui tombent » : 5 copies du journal du décor, rangées sur l'étagère à la place qu'il a
-///      dans le modèle Couloir (même s'il a été déplacé dans la scène; il est caché), et 2 « Arrivée journal »
-///      sur le plateau de la table, côté bibliothèque, tournées pour que l'affiche se lise depuis la Room Camera.
+///      dans le modèle Couloir (même s'il a été déplacé dans la scène; il est caché), et 4 « Arrivée journal »
+///      (ReglagesJeu.NombreDeJournauxSurLaTable : les 2 têtes tombées + 2 leurres) sur le plateau de la table,
+///      en 2 rangées de 2, tournées pour que l'affiche se lise depuis la Room Camera. Les arrivées qui existent
+///      déjà ne bougent pas : les manquantes sont ajoutées au-dessus, sans chevauchement.
 ///   3. L'étape « 2 - Indices » fait tomber les journaux au début (Au Debut → Lacher)
 ///      et les pose sur la table si on la saute (Etat Final → PoserSurLaTable). Pendant l'étape, la lumière de
 ///      la pièce est forcée allumée (Au Debut → ToutAllumer); en la quittant, elle suit de nouveau l'interrupteur
@@ -44,7 +46,7 @@ public static class JournauxLaPorte
     const float Agrandissement = 1.35f;
     const float JeuSousLaPlanche = 0.01f;    // espace minimum entre le haut du journal et la planche du dessus (m)
     const float EcartSurLEtagere = 0.004f;   // entre deux journaux rangés (m)
-    const float BordTable = 0.06f;           // espace entre un journal posé et le bord de la table (m)
+    const float BordTable = 0.03f;           // espace minimum entre un journal posé et le bord de la table (m)
     const float EcartSurLaTable = 0.05f;     // espace entre deux journaux posés sur la table (m)
     static readonly Color CouleurPapier = new Color(0.92f, 0.9f, 0.84f);
     const string IdTextureEmission = "_EmissionTexture";
@@ -165,7 +167,7 @@ public static class JournauxLaPorte
         Selection.activeGameObject = groupe.gameObject;
 
         rapport.Add("");
-        rapport.Add("Sélectionner « Journaux qui tombent » pour voir, en jaune, les journaux posés sur la table.");
+        rapport.Add($"Sélectionner « Journaux qui tombent » pour voir, en jaune, les {composant.arrivees.Length} journaux posés sur la table.");
         rapport.Add("Déplacer / tourner les « Arrivée journal » pour changer où ils atterrissent (flèche bleue = haut de l'affiche).");
         EditorUtility.DisplayDialog("La Porte — journaux branchés", string.Join("\n", rapport) + "\n\nSauvegardez la scène (Ctrl+S).", "OK");
     }
@@ -522,23 +524,90 @@ public static class JournauxLaPorte
     }
 
     /// <summary>
-    /// Une arrivée par journal qui tombe, sur le plateau de la table, du côté de la bibliothèque, côte à côte
-    /// et alignées sur les bords de la table (ils ne se chevauchent pas). Le haut de l'affiche est tourné à
-    /// l'opposé de la caméra de la pièce : elle s'y lit à l'endroit. Les arrivées existantes ne bougent pas,
-    /// sauf si les journaux viennent d'être (re)rangés : elles sont alors recalculées.
+    /// Une arrivée par journal qui tombe (ReglagesJeu.NombreDeJournauxSurLaTable), sur le plateau de la table,
+    /// en rangées de « NombreDeTetesQuiTombent » journaux côte à côte.
+    ///   - 1re rangée : du côté de la bibliothèque, alignée sur les bords de la table. Le haut de l'affiche est
+    ///     tourné à l'opposé de la caméra de la pièce : elle s'y lit à l'endroit.
+    ///   - Rangées suivantes : juste au-dessus de la précédente (plus loin de la caméra, dans le sens du haut de
+    ///     l'affiche), même rotation, glissées de côté juste ce qu'il faut pour rester sur la table sans toucher
+    ///     un autre journal ni un objet posé sur la table (ex. la clé).
+    /// Les arrivées existantes ne bougent pas (on peut les placer à la main) : seules les manquantes sont ajoutées.
+    /// Si les journaux viennent d'être (re)rangés, tout est recalculé.
     /// </summary>
     static Transform[] Arrivees(Transform[] existantes, Transform groupe, Etagere etagere, JournauxQuiTombent.Mesures journal,
                                 bool recalculer, List<string> rapport)
     {
-        int nombre = ReglagesJeu.NombreDeTetesQuiTombent;
-        bool completes = existantes != null && existantes.Length >= nombre;
-        for (int i = 0; completes && i < nombre; i++) completes = existantes[i] != null;
-        if (completes && !recalculer)
+        int nombre = ReglagesJeu.NombreDeJournauxSurLaTable;
+        int parRangee = Mathf.Max(1, ReglagesJeu.NombreDeTetesQuiTombent);
+
+        int gardees = 0;
+        while (!recalculer && existantes != null && gardees < existantes.Length && gardees < nombre && existantes[gardees] != null) gardees++;
+        if (gardees >= nombre)
         {
-            rapport.Add("✔ Les arrivées sur la table existaient déjà (pas déplacées)");
+            rapport.Add($"✔ Les {nombre} arrivées sur la table existaient déjà (pas déplacées)");
+            VerifierArrivees(existantes, nombre, journal, rapport);
             return existantes;
         }
+        if (gardees < parRangee) gardees = 0;   // 1re rangée incomplète : tout recalculer
 
+        Transform[] arrivees = new Transform[nombre];
+        for (int i = 0; i < gardees; i++) arrivees[i] = existantes[i];
+        if (gardees == 0) PremiereRangee(arrivees, parRangee, existantes, groupe, etagere, journal, rapport);
+        else rapport.Add($"✔ Les {gardees} arrivées déjà sur la table sont gardées telles quelles");
+
+        // Les rangées du dessus
+        bool aPlateau = TrouverPlateau(out Plateau p) && journal.largeur > 0f;
+        List<Obstacle> obstacles = aPlateau ? ObjetsSurLaTable(p) : new List<Obstacle>();
+        float pasRangee = journal.hauteur + EcartSurLaTable;
+        int ajoutees = 0;
+        for (int debut = Mathf.Max(gardees, parRangee); debut < nombre;)
+        {
+            int fin = Mathf.Min(nombre, (debut / parRangee + 1) * parRangee);   // jusqu'à la fin de cette rangée
+            int n = fin - debut;
+            Vector3[] positions = new Vector3[n];
+            Quaternion[] rotations = new Quaternion[n];
+            for (int j = 0; j < n; j++)
+            {
+                Transform dessous = arrivees[debut + j - parRangee];
+                Vector3 avant = Vector3.ProjectOnPlane(dessous.forward, Vector3.up).normalized;
+                rotations[j] = Quaternion.LookRotation(avant, Vector3.up);
+                positions[j] = dessous.position + avant * pasRangee;
+            }
+
+            float decalage = 0f;
+            Vector3 cote = rotations[0] * Vector3.right;
+            if (aPlateau)
+            {
+                List<Vector2[]> dejaPoses = new List<Vector2[]>();
+                for (int k = 0; k < debut; k++) dejaPoses.Add(Empreinte(arrivees[k].position, arrivees[k].rotation, journal, EcartSurLaTable / 2f));
+                if (!Glisser(positions, rotations, cote, journal, p, dejaPoses, obstacles, out decalage))
+                {
+                    rapport.Add($"✘ Pas assez de place sur la table pour les arrivées {debut + 1} à {fin} sans chevauchement : les placer à la main");
+                }
+                else if (Mathf.Abs(decalage) > 0.001f)
+                {
+                    rapport.Add($"✔ Arrivées {debut + 1} à {fin} glissées de {Mathf.Abs(decalage) * 100f:0} cm sur le côté pour rester sur la table");
+                }
+            }
+
+            for (int j = 0; j < n; j++)
+            {
+                Transform arrivee = ArriveeNumero(debut + j, existantes, groupe);
+                arrivee.SetPositionAndRotation(positions[j] + cote * decalage, rotations[j]);
+                arrivees[debut + j] = arrivee;
+            }
+            ajoutees += n;
+            debut = fin;
+        }
+        if (ajoutees > 0) rapport.Add($"✔ {ajoutees} arrivée(s) ajoutée(s) au-dessus (plus loin de la caméra), sans chevauchement : {nombre} journaux sur la table");
+        VerifierArrivees(arrivees, gardees, journal, rapport);
+        return arrivees;
+    }
+
+    /// <summary>La 1re rangée : côté bibliothèque, côte à côte, alignée sur les bords de la table.</summary>
+    static void PremiereRangee(Transform[] arrivees, int nombre, Transform[] existantes, Transform groupe, Etagere etagere,
+                               JournauxQuiTombent.Mesures journal, List<string> rapport)
+    {
         Camera camera = TrouverCameraPiece();
         Vector3[] positions = new Vector3[nombre];
         Vector3 hautAffiche;
@@ -579,7 +648,7 @@ public static class JournauxLaPorte
             // le haut de l'affiche : sur l'axe choisi, dans le sens qui s'éloigne de la caméra
             hautAffiche = hautSurApproche ? approche : cote;
             if (camera != null && Vector3.Dot(positions[0] - camera.transform.position, hautAffiche) < 0f) hautAffiche = -hautAffiche;
-            rapport.Add($"✔ {nombre} arrivées sur le plateau de la table « {NomTable} », côté bibliothèque, côte à côte");
+            rapport.Add($"✔ 1re rangée : {nombre} arrivées sur le plateau de la table « {NomTable} », côté bibliothèque, côte à côte");
         }
         else
         {
@@ -588,28 +657,182 @@ public static class JournauxLaPorte
             rapport.Add($"✘ Table « {NomTable} » introuvable : placer les « Arrivée journal » à la main sur la table");
         }
 
-        Transform[] arrivees = new Transform[nombre];
         for (int i = 0; i < nombre; i++)
         {
-            Quaternion rotation = Quaternion.LookRotation(hautAffiche, Vector3.up);
-
-            Transform arrivee = completes ? existantes[i] : null;
-            if (arrivee == null)
-            {
-                GameObject nouvelle = new GameObject($"Arrivée journal {i + 1}");
-                Undo.RegisterCreatedObjectUndo(nouvelle, "Brancher les journaux");
-                nouvelle.transform.SetParent(groupe, false);
-                arrivee = nouvelle.transform;
-            }
-            else
-            {
-                Undo.RecordObject(arrivee, "Brancher les journaux");
-            }
-            arrivee.SetPositionAndRotation(positions[i], rotation);
+            Transform arrivee = ArriveeNumero(i, existantes, groupe);
+            arrivee.SetPositionAndRotation(positions[i], Quaternion.LookRotation(hautAffiche, Vector3.up));
             arrivees[i] = arrivee;
         }
         if (camera == null) rapport.Add($"✘ Caméra « {NomCameraPiece} » introuvable : vérifier le sens des arrivées (flèche bleue = haut de l'affiche)");
-        return arrivees;
+    }
+
+    /// <summary>L'arrivée numéro i (0 = la 1re) : celle qui existe déjà à cette place, sinon une nouvelle.</summary>
+    static Transform ArriveeNumero(int i, Transform[] existantes, Transform groupe)
+    {
+        Transform arrivee = existantes != null && i < existantes.Length ? existantes[i] : null;
+        if (arrivee == null)
+        {
+            GameObject nouvelle = new GameObject($"Arrivée journal {i + 1}");
+            Undo.RegisterCreatedObjectUndo(nouvelle, "Brancher les journaux");
+            nouvelle.transform.SetParent(groupe, false);
+            return nouvelle.transform;
+        }
+        Undo.RecordObject(arrivee, "Brancher les journaux");
+        return arrivee;
+    }
+
+    /// <summary>Un objet posé sur la table (ex. la clé) : son nom et le rectangle qu'il occupe, vu de dessus.</summary>
+    struct Obstacle
+    {
+        public string nom;
+        public Vector2[] coins;
+    }
+
+    /// <summary>Les objets visibles posés sur le plateau (le bas de l'objet au niveau du dessus de la table), sauf les journaux.</summary>
+    static List<Obstacle> ObjetsSurLaTable(Plateau p)
+    {
+        List<Obstacle> liste = new List<Obstacle>();
+        foreach (Renderer rendu in Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))   // actifs seulement
+        {
+            if (!(rendu is MeshRenderer) && !(rendu is SkinnedMeshRenderer)) continue;
+            if (!rendu.enabled || rendu.GetComponentInParent<JournauxQuiTombent>(true) != null) continue;
+
+            Bounds b = rendu.bounds;
+            if (b.min.y < p.dessus - 0.02f || b.min.y > p.dessus + 0.05f) continue;   // pas posé sur la table
+            if (!SurLePlateau(p, new Vector2(b.center.x, b.center.z), 0f)) continue;
+
+            liste.Add(new Obstacle
+            {
+                nom = rendu.name,
+                coins = new[]
+                {
+                    new Vector2(b.min.x, b.min.z), new Vector2(b.max.x, b.min.z),
+                    new Vector2(b.max.x, b.max.z), new Vector2(b.min.x, b.max.z),
+                },
+            });
+        }
+        return liste;
+    }
+
+    /// <summary>
+    /// Le rectangle (vu de dessus, x et z) qu'occupe un journal posé sur une arrivée : sa largeur sur le côté,
+    /// sa hauteur dans le sens du haut de l'affiche, agrandi de « marge » de chaque côté.
+    /// </summary>
+    static Vector2[] Empreinte(Vector3 centre, Quaternion rotation, JournauxQuiTombent.Mesures journal, float marge)
+    {
+        Vector3 avant = Vector3.ProjectOnPlane(rotation * Vector3.forward, Vector3.up).normalized;
+        Vector3 droite = Vector3.Cross(Vector3.up, avant);
+        float l = journal.largeur / 2f + marge, h = journal.hauteur / 2f + marge;
+        Vector2 c = new Vector2(centre.x, centre.z), d = new Vector2(droite.x, droite.z) * l, a = new Vector2(avant.x, avant.z) * h;
+        return new[] { c - d - a, c + d - a, c + d + a, c - d + a };
+    }
+
+    static bool SurLePlateau(Plateau p, Vector2 point, float bord)
+    {
+        Vector2 relatif = point - new Vector2(p.centre.x, p.centre.z);
+        return Mathf.Abs(Vector2.Dot(relatif, new Vector2(p.axeA.x, p.axeA.z))) <= p.demiA - bord
+            && Mathf.Abs(Vector2.Dot(relatif, new Vector2(p.axeB.x, p.axeB.z))) <= p.demiB - bord;
+    }
+
+    static bool TousSurLePlateau(Plateau p, Vector2[] coins, float bord)
+    {
+        foreach (Vector2 coin in coins) if (!SurLePlateau(p, coin, bord)) return false;
+        return true;
+    }
+
+    /// <summary>Deux rectangles (vus de dessus) se chevauchent-ils ? (axes séparateurs : aucun axe ne les sépare)</summary>
+    static bool SeChevauchent(Vector2[] a, Vector2[] b)
+    {
+        return !Separes(a, b, a) && !Separes(a, b, b);
+    }
+
+    static bool Separes(Vector2[] a, Vector2[] b, Vector2[] cotes)
+    {
+        for (int i = 0; i < cotes.Length; i++)
+        {
+            Vector2 arete = cotes[(i + 1) % cotes.Length] - cotes[i];
+            Vector2 axe = new Vector2(-arete.y, arete.x);
+            if (axe.sqrMagnitude < 1e-12f) continue;
+
+            float minA = float.MaxValue, maxA = float.MinValue, minB = float.MaxValue, maxB = float.MinValue;
+            foreach (Vector2 q in a) { float v = Vector2.Dot(q, axe); minA = Mathf.Min(minA, v); maxA = Mathf.Max(maxA, v); }
+            foreach (Vector2 q in b) { float v = Vector2.Dot(q, axe); minB = Mathf.Min(minB, v); maxB = Mathf.Max(maxB, v); }
+            float tolerance = 1e-4f * axe.magnitude;
+            if (maxA <= minB + tolerance || maxB <= minA + tolerance) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Glisse une rangée de journaux sur le côté (le moins possible, d'un côté ou de l'autre) jusqu'à ce qu'ils soient
+    /// tous sur la table (à « BordTable » du bord), sans toucher les journaux déjà posés ni les objets sur la table.
+    /// Rend false s'il n'y a de place nulle part (décalage = 0).
+    /// </summary>
+    static bool Glisser(Vector3[] positions, Quaternion[] rotations, Vector3 cote, JournauxQuiTombent.Mesures journal, Plateau p,
+                        List<Vector2[]> dejaPoses, List<Obstacle> obstacles, out float decalage)
+    {
+        const float Pas = 0.005f;
+        float maximum = 2f * (p.demiA + p.demiB);
+        for (float d = 0f; d <= maximum; d += Pas)
+        {
+            for (int signe = 1; signe >= -1; signe -= 2)
+            {
+                decalage = d * signe;
+                if (Convient(positions, rotations, cote * decalage, journal, p, dejaPoses, obstacles)) return true;
+                if (d == 0f) break;
+            }
+        }
+        decalage = 0f;
+        return false;
+    }
+
+    static bool Convient(Vector3[] positions, Quaternion[] rotations, Vector3 decalage, JournauxQuiTombent.Mesures journal, Plateau p,
+                         List<Vector2[]> dejaPoses, List<Obstacle> obstacles)
+    {
+        List<Vector2[]> rangee = new List<Vector2[]>();
+        for (int j = 0; j < positions.Length; j++)
+        {
+            Vector2[] empreinte = Empreinte(positions[j] + decalage, rotations[j], journal, 0f);
+            if (!TousSurLePlateau(p, empreinte, BordTable)) return false;
+            foreach (Obstacle obstacle in obstacles) if (SeChevauchent(empreinte, obstacle.coins)) return false;
+
+            Vector2[] avecEcart = Empreinte(positions[j] + decalage, rotations[j], journal, EcartSurLaTable / 2f - 0.001f);
+            foreach (Vector2[] autre in dejaPoses) if (SeChevauchent(avecEcart, autre)) return false;
+            foreach (Vector2[] autre in rangee) if (SeChevauchent(avecEcart, autre)) return false;
+            rangee.Add(avecEcart);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Prévient si une des premières arrivées (celles placées à la main) fait dépasser son journal de la table,
+    /// toucher un autre journal ou un objet posé sur la table (ex. la clé). Ne déplace rien.
+    /// </summary>
+    static void VerifierArrivees(Transform[] arrivees, int combien, JournauxQuiTombent.Mesures journal, List<string> rapport)
+    {
+        if (combien <= 0 || journal.largeur <= 0f || !TrouverPlateau(out Plateau p)) return;
+        List<Obstacle> obstacles = ObjetsSurLaTable(p);
+        combien = Mathf.Min(combien, arrivees.Length);
+        for (int i = 0; i < combien; i++)
+        {
+            if (arrivees[i] == null) continue;
+            Vector2[] empreinte = Empreinte(arrivees[i].position, arrivees[i].rotation, journal, 0f);
+            string probleme = "";
+            if (!TousSurLePlateau(p, empreinte, 0f)) probleme += " dépasse du bord de la table;";
+            foreach (Obstacle obstacle in obstacles)
+            {
+                if (SeChevauchent(empreinte, obstacle.coins)) probleme += $" touche « {obstacle.nom} »;";
+            }
+            for (int j = 0; j < arrivees.Length; j++)
+            {
+                if (j == i || arrivees[j] == null) continue;
+                if (SeChevauchent(empreinte, Empreinte(arrivees[j].position, arrivees[j].rotation, journal, 0f)))
+                {
+                    probleme += $" chevauche celui de « {arrivees[j].name} »;";
+                }
+            }
+            if (probleme.Length > 0) rapport.Add($"⚠ « {arrivees[i].name} » : le journal{probleme.TrimEnd(';')} (la déplacer à la main si besoin)");
+        }
     }
 
     static MeshFilter TrouverMaillage(string nom)

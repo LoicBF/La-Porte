@@ -39,6 +39,9 @@ public class CleSurCorde : MonoBehaviour
 
     LineRenderer corde;
     bool tenue;
+
+    /// <summary>Vrai quand le concierge l'a dans la main (elle ne pend plus à sa corde).</summary>
+    public bool Tenue => tenue;
     float descente;      // 0 = collée au point d'attache, 1 = au bout de la corde
     float heureDebut;
 

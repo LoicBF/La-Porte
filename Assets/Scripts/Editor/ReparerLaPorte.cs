@@ -309,6 +309,7 @@ public static class ReparerLaPorte
 
         Relancer(NomEtincelles, "La Porte/Ajouter les étincelles à la prise");
         Relancer(NomGroupeJournaux, "La Porte/Brancher les journaux");
+        RelancerLeFil();
 
         if (Object.FindFirstObjectByType<SonsInteractions>(FindObjectsInactive.Include) == null)
         {
@@ -316,6 +317,34 @@ public static class ReparerLaPorte
             Relancer("La Porte/Brancher les sons");
         }
         else rapport.Add("✔ Sons et interactions (SonsInteractions) en place.");
+    }
+
+    /// <summary>
+    /// Le fil de la lampe : manquant, ou un de ses points a disparu (ex. « Lamp » renommée dans Blender) → on le refait.
+    /// </summary>
+    static void RelancerLeFil()
+    {
+        const string menu = "La Porte/Brancher le fil de la lampe";
+        FilElectrique fil = Object.FindFirstObjectByType<FilElectrique>(FindObjectsInactive.Include);
+        if (fil == null)
+        {
+            rapport.Add("⚠ Fil de la lampe (FilElectrique) manquant : je relance « Brancher le fil de la lampe ».");
+            Relancer(menu);
+            return;
+        }
+
+        bool pointPerdu = fil.points == null || fil.points.Length < 2;
+        if (fil.points != null)
+        {
+            foreach (Transform point in fil.points) pointPerdu |= point == null;
+        }
+
+        if (pointPerdu)
+        {
+            rapport.Add($"⚠ « {fil.name} » a perdu un de ses points (la prise ou la lampe a changé dans Blender?) : je relance « Brancher le fil de la lampe ».");
+            Relancer(menu);
+        }
+        else rapport.Add($"✔ « {fil.name} » en place.");
     }
 
     static void Relancer(string nomObjet, string menu)

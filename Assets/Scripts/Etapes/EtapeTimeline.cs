@@ -30,6 +30,12 @@ public class EtapeTimeline : Etape
              "lampe éteinte, corridor en blanc. Ça reste comme ça jusqu'à la prochaine bascule de l'interrupteur.")]
     public bool passerEnModeLumieres = true;
 
+    [Header("Le monstre")]
+    [Tooltip("Coché (étape « 2 - Indices ») : au début de l'étape, le monstre passe d'abord le bras par la porte de la chambre\n" +
+             "et prend la clé sur la table (MonstreDirecteur), PUIS les têtes et les journaux tombent.\n" +
+             "Le mode lumières est mis tout de suite : on voit son bras.")]
+    public bool monstrePrendLaCleAvant = false;
+
     [Header("En plus de la Timeline (optionnel)")]
     [Tooltip("Appelé au début de l'étape, en même temps que la Timeline.\nEx. : Têtes qui tombent → TetesQuiTombent.Lacher.")]
     public UnityEvent auDebut = new UnityEvent();
@@ -51,11 +57,24 @@ public class EtapeTimeline : Etape
         }
     }
 
+    bool attendLeMonstre;
+
     protected override void Entrer()
     {
         if (passerEnModeLumieres) Capteurs.ForcerModeLumieres();
+        StartCoroutine(MonstrePuisTimeline());
+    }
+
+    IEnumerator MonstrePuisTimeline()
+    {
+        if (monstrePrendLaCleAvant)
+        {
+            attendLeMonstre = true;
+            yield return MonstreDirecteur.PrendreLaCleAvantLesIndices();
+            attendLeMonstre = false;
+        }
         auDebut.Invoke();
-        StartCoroutine(Deroulement());
+        yield return Deroulement();
     }
 
     protected override void Sortir()
@@ -83,6 +102,7 @@ public class EtapeTimeline : Etape
     public override void AppliquerEtatFinal()
     {
         if (passerEnModeLumieres) Capteurs.ForcerModeLumieres();
+        if (monstrePrendLaCleAvant) MonstreDirecteur.CleDejaPrise();   // la clé n'est plus sur la table
         etatFinal.Invoke();
         if (timeline == null) return;
 
@@ -94,6 +114,7 @@ public class EtapeTimeline : Etape
 
     public override string InfoOperateur()
     {
+        if (attendLeMonstre) return "Le monstre vient prendre la clé sur la table : les têtes et les journaux tombent après.";
         if (timeline == null) return $"Pas de Timeline assignée : attente de {dureeSansTimeline:0} s.";
         return $"Timeline : {timeline.time:0.0} / {timeline.duration:0.0} s";
     }

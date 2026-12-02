@@ -16,7 +16,7 @@ using UnityEngine.UI;
 ///   Ctrl+I (F2)   identifier les écrans (gros numéro + rôle sur chaque écran, 4 s)
 ///   Ctrl+X (F3)   échanger chambre ↔ corridor
 ///   Ctrl+D (F4)   envoyer le debug à l'écran suivant (l'écran qui y était prend son ancienne place)
-///   Ctrl+A (F6)   aperçus de la chambre et du corridor sur le debug (oui / non)
+///   Ctrl+A (F6)   aperçus de la chambre et du corridor sur le panneau opérateur (oui / non)
 ///   Ctrl+0        écrans par défaut : chambre 1, corridor 2, debug 3
 ///
 /// LA SCÈNE N'EST JAMAIS MODIFIÉE : Room Camera reste sur le Display 1 et Corridor Camera sur le Display 2
@@ -41,7 +41,7 @@ public class ActiverEcrans : MonoBehaviour
     [Tooltip("Combien de secondes le numéro et le rôle restent affichés sur chaque écran (Ctrl+I, ou après un changement).")]
     public float dureeIdentification = 4f;
 
-    [Tooltip("Taille des aperçus en direct envoyés à l'écran debug (en pixels). Plus petit = moins de travail pour l'ordi.")]
+    [Tooltip("Taille des aperçus en direct montrés dans le panneau opérateur (en pixels). Plus petit = moins de travail pour l'ordi.")]
     public Vector2Int tailleApercus = new Vector2Int(640, 360);
 
     /// <summary>Les écrans ont changé (Ctrl+X, Ctrl+D, Ctrl+0, Ctrl+A) : l'écran titre et le panneau suivent.</summary>
@@ -89,7 +89,8 @@ public class ActiverEcrans : MonoBehaviour
         }
     }
 
-    /// <summary>true si les aperçus de la chambre et du corridor sont affichés sur l'écran debug.</summary>
+    /// <summary>true si les aperçus de la chambre et du corridor sont affichés dans le panneau opérateur
+    /// (l'écran debug, et le panneau de la chambre quand il est ouvert avec Ctrl+O).</summary>
     public static bool Apercus
     {
         get { Charger(); return apercus; }
@@ -149,14 +150,14 @@ public class ActiverEcrans : MonoBehaviour
         Annoncer("écrans par défaut");
     }
 
-    /// <summary>Ctrl+A (F6) : montrer ou cacher les aperçus en direct sur l'écran debug.</summary>
+    /// <summary>Ctrl+A (F6) : montrer ou cacher les aperçus en direct dans le panneau opérateur.</summary>
     public static void BasculerApercus()
     {
         Charger();
         apercus = !apercus;
         PlayerPrefs.SetInt(CleApercus, apercus ? 1 : 0);
         PlayerPrefs.Save();
-        Debug.Log($"[Écrans] Aperçus sur le debug : {(apercus ? "oui" : "non")}.");
+        Debug.Log($"[Écrans] Aperçus dans le panneau : {(apercus ? "oui" : "non")}.");
         Change?.Invoke();
     }
 
@@ -201,7 +202,8 @@ public class ActiverEcrans : MonoBehaviour
     void LateUpdate()
     {
         // Les aperçus copient leur caméra à chaque image (position, champ de vision...), juste avant le rendu.
-        bool actifs = apercus && ecranDebug >= 0;
+        // Ils tournent seulement quand un panneau peut les montrer : l'écran debug, ou le panneau de la chambre (Ctrl+O).
+        bool actifs = apercus && (ecranDebug >= 0 || PanneauOperateur.OuvertSurLaChambre);
         Suivre(apercuChambre, cameraChambre, textureChambre, actifs);
         Suivre(apercuCorridor, cameraCorridor, textureCorridor, actifs);
     }
@@ -341,7 +343,7 @@ public class ActiverEcrans : MonoBehaviour
         cameraDebug.enabled = false;   // allumée par Appliquer() s'il y a un écran debug
     }
 
-    /// <summary>Deux caméras qui copient la chambre et le corridor dans de petites images, pour l'écran debug.</summary>
+    /// <summary>Deux caméras qui copient la chambre et le corridor dans de petites images, pour le panneau opérateur.</summary>
     void CreerApercus()
     {
         textureChambre = CreerTexture("Aperçu chambre");
