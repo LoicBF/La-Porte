@@ -168,6 +168,16 @@ public class MonstreDirecteur : MonoBehaviour
         yield return Instance.FaireVictoire();
     }
 
+    /// <summary>
+    /// true de la FIN DE L'ÉCRAN TITRE jusqu'à la fin de son intro : les secondes d'attente avant l'intro
+    /// (« Secondes Avant Intro »), le clignotement, le noir, puis son animation d'intro.
+    /// Capteurs bloque alors toutes les interactions des joueurs (Capteurs.InteractionsBloquees) :
+    /// pas de « temps mort » où on peut toucher aux installations, et le mode des lumières ne change pas.
+    /// </summary>
+    public static bool IntroEnCours =>
+        Instance != null &&
+        (Instance.phase == Phase.Intro || (Instance.phase == Phase.Attente && Instance.heureIntro >= 0f));
+
     /// <summary>Opérateur (Ctrl+M) : la prochaine avancée tout de suite.</summary>
     public static void AvancerMaintenant()
     {
@@ -219,9 +229,10 @@ public class MonstreDirecteur : MonoBehaviour
             case Phase.Attente:
                 return m.heureIntro < 0f
                     ? "<b>Monstre</b> : attend la fin de l'écran titre."
-                    : $"<b>Monstre</b> : les lumières s'éteignent dans {Mathf.Max(0f, m.heureIntro - Time.time):0} s (Ctrl+M : tout de suite).";
+                    : $"<b>Monstre</b> : les lumières s'éteignent dans {Mathf.Max(0f, m.heureIntro - Time.time):0} s (Ctrl+M : tout de suite). " +
+                      "Interactions des joueurs BLOQUÉES jusqu'à la fin de l'intro.";
             case Phase.Intro:
-                return "<b>Monstre</b> : intro (coupure de courant, il apparaît).";
+                return "<b>Monstre</b> : intro (coupure de courant, il apparaît). Interactions des joueurs BLOQUÉES jusqu'à la fin de l'intro.";
             case Phase.Avancees:
                 float reste = m.TempsRestant();
                 string cle = m.clePrise ? "il a pris la clé"

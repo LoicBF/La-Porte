@@ -50,11 +50,23 @@ public class Capteurs : MonoBehaviour
     public string adresseSonnette = "/sonette";
     [Tooltip("1 = un coup a été détecté.")]
     public string adresseHeurtoir = "/vibration";
-    [Tooltip("1 = allumé, 0 = fermé.")]
+    [Tooltip("La position de l'interrupteur : 1 ou 0 (voir « Mode Selon Position » plus bas).")]
     public string adresseInterrupteur = "/switch";
     [Tooltip("TouchDesigner vérifie le code et envoie EN CONTINU : 0 = rien, 1 = bon code, -1 = mauvais code.\n" +
              "Un essai compte quand la valeur CHANGE (0 → 1 ou 0 → -1). Revenir à 0 entre deux essais.")]
     public string adresseNumpad = "/code";
+    [Tooltip("La couleur que la LED de l'Arduino affiche (son « currentIndex », 0 à 4 = la place dans ReglagesJeu → Couleurs Hex).\n" +
+             "Dès qu'elle arrive, la lampe de Unity affiche TOUJOURS cette couleur (c'est l'Arduino qui décide).\n" +
+             "Sans ce message : la lampe change de couleur toute seule à chaque coup de heurtoir, comme avant.")]
+    public string adresseCouleurLampe = "/couleur";
+
+    [Header("Interrupteur")]
+    [Tooltip("COCHÉ (synchronisé) : la POSITION de l'interrupteur décide du mode, en tout temps :\n" +
+             "   /switch = 1 → mode LUMIÈRES (normal) · /switch = 0 → mode COULEURS.\n" +
+             "   Seules exceptions : l'écran titre et l'intro du monstre (rien ne change); le mode suit l'interrupteur juste après.\n" +
+             "   Les étapes qui « passent en mode lumières » ne le forcent plus : l'interrupteur a toujours raison.\n" +
+             "DÉCOCHÉ (ancien comportement) : chaque BASCULE change le mode, peu importe la position.")]
+    public bool modeSelonPosition = true;
 
     [Header("Anti-rebond (secondes)")]
     [Tooltip("Temps minimum entre deux coups de heurtoir. Augmenter si un seul coup compte plusieurs fois.")]
@@ -94,12 +106,33 @@ public class Capteurs : MonoBehaviour
         EnPause = pause;
     }
 
+    /// <summary>
+    /// true pendant l'INTRO DU MONSTRE (MonstreDirecteur) : les joueurs ne peuvent rien faire.
+    /// Sonnette, heurtoir, poignée et numpad sont ignorés; l'interrupteur ne change pas de mode
+    /// (sa position actuelle est retenue : la prochaine bascule après l'intro change le mode).
+    /// Les touches de simulation du clavier (S, H, L...) passent par les mêmes méthodes : bloquées aussi.
+    /// </summary>
+    public static bool InteractionsBloquees => MonstreDirecteur.IntroEnCours;
+
+    /// <summary>
+    /// La couleur de la LED de l'Arduino (« currentIndex » : sa place dans ReglagesJeu → Couleurs Hex),
+    /// ou -1 tant que TouchDesigner ne l'a jamais envoyée. « static » : l'Arduino garde sa couleur quand la scène recommence.
+    /// </summary>
+    public static int CouleurArduino { get; private set; } = -1;
+
+    /// <summary>
+    /// La position de l'interrupteur PHYSIQUE : true = vers le haut (/switch = 1), false = vers le bas (0),
+    /// null = TouchDesigner ne l'a jamais envoyée (ex. tests au clavier). Mise à jour même pendant l'écran titre.
+    /// </summary>
+    public static bool? InterrupteurEnHaut => positionPhysique;
+
 
     // ---------- L'état actuel du matériel ----------
     // « static » : ces valeurs survivent au rechargement de la scène quand on saute à une étape
     // ou qu'on rejoue une étape. Quand l'expérience RECOMMENCE AU DÉBUT, RemettreAZero() les remet au repos.
 
     public static float AnglePoignee { get; private set; }        // de -1 à 1
+
     /// <summary>
     /// Le MODE que le jeu utilise (pas forcément la position physique, voir ForcerModeLumieres) :
     ///   false = mode lumières : plafond de la pièce allumé, lampe éteinte, corridor tout allumé en blanc;
@@ -171,6 +204,8 @@ public class Capteurs : MonoBehaviour
         recepteur.Bind(adressePoignee, message => ChangerPoignee(LireNombre(message)));
         recepteur.Bind(adresseInterrupteur, message => ChangerInterrupteur(LireNombre(message) >= 0.5f));
         recepteur.Bind(adresseNumpad, message => RecevoirCodeNumpad(LireNombre(message)));
+        if (!string.IsNullOrEmpty(adresseCouleurLampe))
+            recepteur.Bind(adresseCouleurLampe, message => CouleurArduino = Mathf.RoundToInt(LireNombre(message)));
 
         recepteur.Bind(adresseSonnette, message =>
         {
@@ -189,6 +224,7 @@ public class Capteurs : MonoBehaviour
 
     public static void DeclencherSonnette()
     {
+        if (InteractionsBloquees && !EnPause) return;   // intro du monstre
         NoterContact();
         if (EnPause) { SonnetteEnPause?.Invoke(); return; }
         Sonnette?.Invoke();
@@ -196,7 +232,7 @@ public class Capteurs : MonoBehaviour
 
     public static void DeclencherHeurtoir()
     {
-        if (EnPause) return;
+        if (EnPause || InteractionsBloquees) return;
         NoterContact();
         Heurtoir?.Invoke();
     }
@@ -207,14 +243,21 @@ public class Capteurs : MonoBehaviour
     /// </summary>
     public static void ChangerInterrupteur(bool positionLevee)
     {
+        if (ModeSelonPosition)
+        {
+            SuivrePosition(positionLevee);
+            return;
+        }
+
         if (positionPhysique == positionLevee) return;   // l'interrupteur n'a pas bougé
         positionPhysique = positionLevee;
 
-        if (EnPause)
+        if (EnPause || InteractionsBloquees)
         {
-            // Le mode ne change pas (mode lumières) : la position actuelle devient celle du mode lumières,
-            // et la prochaine bascule après la pause passera en mode couleurs.
+            // Le mode ne change pas : la position actuelle devient celle du mode actuel,
+            // et la prochaine bascule après la pause (ou après l'intro du monstre) changera le mode.
             modeInverse = positionLevee != InterrupteurAllume;
+            if (!EnPause) return;   // intro du monstre : rien d'autre
             NoterContact();
             InterrupteurEnPause?.Invoke();
             return;
@@ -227,10 +270,37 @@ public class Capteurs : MonoBehaviour
         Interrupteur?.Invoke(mode);
     }
 
+    /// <summary>true = « Mode Selon Position » coché sur Capteurs : la position de l'interrupteur décide du mode.</summary>
+    static bool ModeSelonPosition => instance == null || instance.modeSelonPosition;
+
+    /// <summary>Synchronisé : 1 (levé) = mode lumières, 0 = mode couleurs. Appelé à CHAQUE message (TouchDesigner envoie en continu).</summary>
+    static void SuivrePosition(bool positionLevee)
+    {
+        bool aBouge = positionPhysique != positionLevee;
+        positionPhysique = positionLevee;
+
+        if (EnPause || InteractionsBloquees)
+        {
+            // Écran titre ou intro du monstre : le mode ne change pas. Il suivra l'interrupteur au premier message après.
+            if (aBouge && EnPause)
+            {
+                NoterContact();
+                InterrupteurEnPause?.Invoke();
+            }
+            return;
+        }
+
+        bool mode = !positionLevee;   // true = mode couleurs
+        if (mode == InterrupteurAllume) return;
+        InterrupteurAllume = mode;
+        if (aBouge) NoterContact();
+        Interrupteur?.Invoke(mode);
+    }
+
     /// <summary>Simule une bascule de l'interrupteur physique (touche L, panneau F1) : le mode change.</summary>
     public static void BasculerInterrupteur()
     {
-        bool position = positionPhysique ?? (InterrupteurAllume != modeInverse);
+        bool position = positionPhysique ?? (ModeSelonPosition ? !InterrupteurAllume : InterrupteurAllume != modeInverse);
         ChangerInterrupteur(!position);
     }
 
@@ -242,6 +312,7 @@ public class Capteurs : MonoBehaviour
     public static void ForcerModeLumieres()
     {
         if (!InterrupteurAllume) return;   // déjà en mode lumières
+        if (ModeSelonPosition && positionPhysique.HasValue) return;   // synchronisé : c'est l'interrupteur qui décide
 
         modeInverse = positionPhysique ?? true;   // la position actuelle donne maintenant le mode lumières
         InterrupteurAllume = false;
@@ -251,14 +322,14 @@ public class Capteurs : MonoBehaviour
     /// <summary>Un code a été entré sur le numpad. TouchDesigner a déjà vérifié s'il est bon.</summary>
     public static void EntrerCodeNumpad(bool bonCode)
     {
-        if (EnPause) return;
+        if (EnPause || InteractionsBloquees) return;
         NoterContact();
         CodeNumpad?.Invoke(bonCode);
     }
 
     public static void ChangerPoignee(float angle)
     {
-        if (EnPause) return;   // la poignée reste droite tant que l'écran titre est là
+        if (EnPause || InteractionsBloquees) return;   // la poignée reste droite (écran titre, intro du monstre)
         angle = Mathf.Clamp(angle, -1f, 1f);
 
         float seuil = instance != null ? instance.seuilBruitPoignee : 0.02f;

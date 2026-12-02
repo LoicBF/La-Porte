@@ -7,7 +7,7 @@ using UnityEngine.Playables;
 ///   1. Le monstre disparaît dans une coupure de courant (MonstreDirecteur, s'il est venu pendant la partie).
 ///   2. Les têtes remontent dans la ventilation, la clé tombe, le concierge arrive : il prend la clé,
 ///      la glisse dans la fente de la porte, puis repart.
-///   3. L'ÉCRAN DE FIN, comme l'écran titre (fond noir, le logo qui bat) : « Utilisez la clé pour ouvrir la porte
+///   3. L'ÉCRAN DE FIN : fond noir, SANS logo ni titre, le texte seul au milieu : « Utilisez la clé pour ouvrir la porte
 ///      et finir l'expérience ». Il arrive en fondu sur les deux écrans, quand le concierge est reparti.
 ///   4. « Secondes Ecran Fin » (15 s) plus tard, l'expérience recommence à l'écran titre pour les prochains joueurs.
 /// </summary>
@@ -85,7 +85,7 @@ public class EtapeFin : Etape
         if (pauseAvantEcranFin > 0f) yield return new WaitForSeconds(pauseAvantEcranFin);
 
         // 3. L'écran de fin.
-        if (afficherEcranFin) ecran = EcranTitre.Creer(ecranFin, "Écran de fin (créé par 4 - Porte ouverte)", true);
+        if (afficherEcranFin) ecran = EcranTitre.Creer(ecranFin, "Écran de fin (créé par 4 - Porte ouverte)", enFondu: true, sansLogo: true);
         heureEcranFin = Time.time;
         Debug.Log($"[Fin] Écran de fin : retour à l'écran titre dans {secondesEcranFin:0} s.");
 

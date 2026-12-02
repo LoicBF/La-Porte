@@ -4677,6 +4677,7 @@ MonoBehaviour:
   ecranTitre:
     logo: {fileID: 0}
     tailleLogo: 45
+    tailleGlobale: 0.7
     texte: "Appuyez sur l'interrupteur et interagissez avec la sonnette en m\xEAme
       temps pour commencer l'exp\xE9rience"
     tailleTexte: 34
@@ -7062,7 +7063,7 @@ MonoBehaviour:
   - nom: Mauve
     couleur: {r: 0.65, g: 0.35, b: 0.85, a: 1}
   ordreCouleurs: 000000000200000001000000
-  couleursAuHasard: 1
+  couleursAuHasard: 0
   tetes:
   - description: Moustachu
     numero: 47
@@ -7079,6 +7080,9 @@ MonoBehaviour:
   - description: Rousse
     numero: 58
     modele: {fileID: 2060892439989462627, guid: 39bb9618684f96f4ea9cd99f9c4698ae, type: 3}
+  tetesFixes: 1
+  premiereTete: 91
+  deuxiemeTete: 47
 --- !u!114 &1197051986
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14939,6 +14943,7 @@ MonoBehaviour:
   ecranFin:
     logo: {fileID: 0}
     tailleLogo: 45
+    tailleGlobale: 0.7
     texte: "Utilisez la cl\xE9 pour ouvrir la porte et finir l'exp\xE9rience"
     tailleTexte: 34
     couleurTexte: {r: 0.75, g: 0.75, b: 0.75, a: 1}

@@ -30,6 +30,10 @@ public class EcranTitre : MonoBehaviour
         [Tooltip("Hauteur du logo, en pourcentage de la hauteur de l'écran.")]
         [Range(5f, 90f)] public float tailleLogo = 45f;
 
+        [Tooltip("Taille de TOUT l'écran (logo + texte). 1 = taille d'origine, 0,7 = 30 % plus petit.\n" +
+                 "Le tout reste toujours entièrement visible, même sur un écran moins large que 16:9.")]
+        [Range(0.3f, 1f)] public float tailleGlobale = 0.7f;
+
         [TextArea(2, 4)]
         public string texte = "Appuyez sur l'interrupteur et interagissez avec la sonnette en même temps pour commencer l'expérience";
 
@@ -57,9 +61,11 @@ public class EcranTitre : MonoBehaviour
     public static bool EstAffiche { get; private set; }
 
     Reglages reglages;
+    bool sansLogo;          // écran de fin : seulement le texte, au milieu
     readonly Canvas[] canvases = new Canvas[2];   // 0 = chambre, 1 = corridor
     readonly CanvasGroup[] groupes = new CanvasGroup[2];
     readonly RectTransform[] logos = new RectTransform[2];
+    readonly Text[] textes = new Text[2];
 
     float coup;             // petit battement en plus quand un des deux joueurs fait sa part (0 à 1)
     float debutFondu = -1f;
@@ -68,12 +74,17 @@ public class EcranTitre : MonoBehaviour
 
     // ---------- Utilisé par EtapeAttente (l'écran titre) et EtapeFin (l'écran de fin) ----------
 
-    /// <summary>Crée l'écran. « enFondu » : il apparaît en fondu par-dessus la scène (l'écran de fin).</summary>
-    public static EcranTitre Creer(Reglages reglages, string nom = "Écran titre (créé par 0 - Attente des joueurs)", bool enFondu = false)
+    /// <summary>
+    /// Crée l'écran. « enFondu » : il apparaît en fondu par-dessus la scène (l'écran de fin).
+    /// « sansLogo » : pas de logo ni de titre, le texte seul au milieu de l'écran (l'écran de fin).
+    /// </summary>
+    public static EcranTitre Creer(Reglages reglages, string nom = "Écran titre (créé par 0 - Attente des joueurs)",
+                                   bool enFondu = false, bool sansLogo = false)
     {
         var objet = new GameObject(nom);
         var ecran = objet.AddComponent<EcranTitre>();
         ecran.reglages = reglages;
+        ecran.sansLogo = sansLogo;
         ecran.Construire();
         if (enFondu) ecran.Apparaitre();
         return ecran;
@@ -93,6 +104,15 @@ public class EcranTitre : MonoBehaviour
     public void Coup()
     {
         coup = 1f;
+    }
+
+    /// <summary>Change le petit texte sur les deux écrans (ex. « Mettez l'interrupteur vers le haut »).</summary>
+    public void ChangerTexte(string nouveau)
+    {
+        foreach (Text texte in textes)
+        {
+            if (texte != null && texte.text != nouveau) texte.text = nouveau;
+        }
     }
 
     /// <summary>Fondu vers la scène sur les deux écrans des joueurs, puis l'écran titre se détruit.</summary>
@@ -126,7 +146,7 @@ public class EcranTitre : MonoBehaviour
             var echelle = canvasObjet.AddComponent<CanvasScaler>();
             echelle.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             echelle.referenceResolution = new Vector2(1920f, 1080f);
-            echelle.matchWidthOrHeight = 1f;   // tout suit la hauteur de l'écran
+            echelle.screenMatchMode = CanvasScaler.ScreenMatchMode.Shrink;   // tout reste visible, même sur un écran moins large que 16:9
 
             groupes[ecran] = canvasObjet.AddComponent<CanvasGroup>();
             groupes[ecran].blocksRaycasts = false;
@@ -138,8 +158,13 @@ public class EcranTitre : MonoBehaviour
             fond.raycastTarget = false;
             Etirer(fond.rectTransform);
 
-            // Le logo, au centre (un peu au-dessus).
-            float hauteur = 1080f * reglages.tailleLogo / 100f;
+            float taille = Mathf.Clamp(reglages.tailleGlobale, 0.3f, 1f);
+
+            // Le logo, au centre. Sur l'écran de fin, il est créé (pour mesurer sa largeur) mais caché :
+            // le texte de fin a ainsi EXACTEMENT la même taille et la même largeur que celui de l'écran titre.
+            float hauteur = 1080f * reglages.tailleLogo / 100f * taille;
+            float largeurLogo;   // largeur VISIBLE du logo : le texte ne la dépasse pas
+            float demiLogo;      // du centre du logo au bas de ce qu'on voit
             if (logo != null)
             {
                 var image = CreerEnfant<RawImage>("Logo", canvasObjet.transform);
@@ -148,25 +173,54 @@ public class EcranTitre : MonoBehaviour
                 float ratio = logo.height > 0 ? (float)logo.width / logo.height : 1f;
                 image.rectTransform.sizeDelta = new Vector2(hauteur * ratio, hauteur);
                 logos[ecran] = image.rectTransform;
+                largeurLogo = hauteur * ratio;
+                demiLogo = hauteur * 0.5f;
             }
             else
             {
-                var titre = CreerTexte("Logo (texte)", canvasObjet.transform, police, "LA PORTE",
-                                       Mathf.RoundToInt(hauteur * 0.45f), Color.white);
+                int taillePolice = Mathf.RoundToInt(hauteur * 0.45f);
+                var titre = CreerTexte("Logo (texte)", canvasObjet.transform, police, "LA PORTE", taillePolice, Color.white);
                 titre.rectTransform.sizeDelta = new Vector2(1800f, hauteur);
                 logos[ecran] = titre.rectTransform;
+                largeurLogo = titre.preferredWidth > 1f ? Mathf.Min(titre.preferredWidth, 1800f) : taillePolice * 4.8f;
+                demiLogo = taillePolice * 0.42f;   // les lettres majuscules (pas toute la boîte du texte)
             }
-            logos[ecran].anchoredPosition = new Vector2(0f, 60f);
+            if (sansLogo)
+            {
+                logos[ecran].gameObject.SetActive(false);
+                logos[ecran] = null;
+            }
 
-            // Le petit texte, en bas.
-            var texte = CreerTexte("Texte", canvasObjet.transform, police, reglages.texte,
-                                   reglages.tailleTexte, reglages.couleurTexte);
+            // Le petit texte : même taille de police sur l'écran titre et l'écran de fin, jamais plus large que le logo
+            // (il passe à la ligne). Écran titre : JUSTE SOUS le logo. Écran de fin : au milieu de l'écran.
+            int tailleTexte = Mathf.Max(8, Mathf.RoundToInt(reglages.tailleTexte * 2.2f * taille));
+            var texte = textes[ecran] = CreerTexte("Texte", canvasObjet.transform, police, reglages.texte,
+                                                   tailleTexte, reglages.couleurTexte);
             RectTransform zone = texte.rectTransform;
-            zone.anchorMin = new Vector2(0.5f, 0f);
-            zone.anchorMax = new Vector2(0.5f, 0f);
-            zone.pivot = new Vector2(0.5f, 0f);
-            zone.sizeDelta = new Vector2(1400f, 200f);
-            zone.anchoredPosition = new Vector2(0f, 90f);
+            zone.anchorMin = zone.anchorMax = new Vector2(0.5f, 0.5f);
+            float largeurTexte = Mathf.Max(300f, largeurLogo);
+            zone.sizeDelta = new Vector2(largeurTexte, 600f);
+            float hauteurTexte = Mathf.Clamp(texte.preferredHeight, tailleTexte, 600f);
+
+            if (sansLogo)
+            {
+                texte.alignment = TextAnchor.MiddleCenter;
+                zone.pivot = new Vector2(0.5f, 0.5f);
+                zone.anchoredPosition = Vector2.zero;
+            }
+            else
+            {
+                float ecart = hauteur * 0.08f;   // entre le bas du logo et le texte (le logo grossit un peu en battant)
+                texte.alignment = TextAnchor.UpperCenter;
+
+                // Le logo et le texte forment un bloc, centré sur l'écran.
+                float bloc = 2f * demiLogo + ecart + hauteurTexte;
+                float yLogo = bloc * 0.5f - demiLogo;
+                logos[ecran].anchoredPosition = new Vector2(0f, yLogo);
+
+                zone.pivot = new Vector2(0.5f, 1f);
+                zone.anchoredPosition = new Vector2(0f, yLogo - demiLogo - ecart);
+            }
         }
 
         SuivreEcrans();

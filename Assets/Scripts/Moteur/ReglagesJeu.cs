@@ -59,6 +59,19 @@ public class ReglagesJeu : MonoBehaviour
         new CouleurNommee("Mauve", new Color(0.65f, 0.35f, 0.85f)),
     };
 
+    [Tooltip("LES COULEURS DE LA LED DE L'ARDUINO, en hexadécimal, DANS LE MÊME ORDRE que « colors[] » dans le code Arduino\n" +
+             "(arduino_colors.ino). Elles REMPLACENT « Couleurs Lampe » ci-dessus au lancement du jeu : la lampe de Unity\n" +
+             "et la LED passent par les mêmes couleurs, dans le même ordre.\n" +
+             "ATTENTION : la LED est à ANODE COMMUNE, l'Arduino écrit donc l'INVERSE de chaque couleur (255 − la valeur) :\n" +
+             "   Bleu #3373D9 = {51, 115, 217} dans Unity → {204, 140, 38} dans l'Arduino (255 − 51, 255 − 115, 255 − 217).\n" +
+             "Changer une couleur = la changer ICI et dans l'Arduino (même place, valeurs inversées).\n" +
+             "VIDE = on garde « Couleurs Lampe » telles quelles.")]
+    public string[] couleursHex = { "#3373D9", "#E64040", "#40BF73", "#F2BF33", "#A659D9" };
+
+    [Tooltip("Le nom de chaque couleur de « Couleurs Hex » (même place). Affiché dans le panneau opérateur.\n" +
+             "« Mauve » est la couleur que garde la lampe après l'énigme (« 1 - Couleurs » → Couleur Apres Reussite).")]
+    public string[] nomsCouleursHex = { "Bleu", "Rouge", "Vert", "Jaune", "Mauve" };
+
     [Tooltip("La bonne combinaison : le numéro de chaque couleur dans la liste ci-dessus (0 = la première).\n" +
              "C'est aussi l'ordre affiché sur les lumières du corridor.\n" +
              "Avec « Couleurs Au Hasard » coché, seul le NOMBRE de couleurs compte ici (une par lumière du code) :\n" +
@@ -81,6 +94,19 @@ public class ReglagesJeu : MonoBehaviour
         new Tete("Lunettes",  "91"),
         new Tete("Rousse",    "58"),
     };
+
+    [Header("Têtes fixes (ex. générale : code 9147 dans l'Arduino)")]
+    [Tooltip("COCHÉ : toujours les mêmes 2 têtes, dans cet ordre (« 1re Tete » puis « 2e Tete ») : le code est toujours le même.\n" +
+             "DÉCOCHÉ : 2 têtes au hasard à chaque partie (le code change).\n" +
+             "À changer AVANT de lancer Play : le jeu le lit au chargement de la scène.")]
+    public bool tetesFixes = true;
+
+    [Tooltip("Le numéro de la tête qui tombe EN PREMIER (un numéro de la liste « Tetes » ci-dessus). 91 = Lunettes.")]
+    public string premiereTete = "91";
+
+    [Tooltip("Le numéro de la tête qui tombe EN DEUXIÈME (un numéro de la liste « Tetes » ci-dessus). 47 = Moustachu.\n" +
+             "Code = 1re tête puis 2e tête : 91 + 47 = 9147.")]
+    public string deuxiemeTete = "47";
 
     /// <summary>Combien de têtes tombent à chaque partie (il faut au moins autant d'emplacements sur « Têtes qui tombent »).</summary>
     public const int NombreDeTetesQuiTombent = 2;
@@ -108,6 +134,7 @@ public class ReglagesJeu : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        AppliquerCouleursHex();
         if (couleursAuHasard) ChoisirCouleurs();
         VerifierNumeros();
         ChoisirTetes();
@@ -132,6 +159,40 @@ public class ReglagesJeu : MonoBehaviour
         for (int i = 0; i < nombre; i++) ordreCouleurs[i] = melange[i];
 
         Debug.Log($"[Couleurs] Cette partie : {TexteOrdreCouleurs()}");
+    }
+
+    /// <summary>
+    /// « Couleurs Hex » (les couleurs de la LED de l'Arduino) remplacent « Couleurs Lampe ».
+    /// Une seule couleur invalide (ex. « #12345 ») : on garde « Couleurs Lampe » au complet, avec une erreur dans la Console.
+    /// </summary>
+    void AppliquerCouleursHex()
+    {
+        if (couleursHex == null || couleursHex.Length == 0) return;
+
+        var couleurs = new CouleurNommee[couleursHex.Length];
+        for (int i = 0; i < couleursHex.Length; i++)
+        {
+            string hex = (couleursHex[i] ?? "").Trim();
+            if (!hex.StartsWith("#")) hex = "#" + hex;
+
+            if (!ColorUtility.TryParseHtmlString(hex, out Color couleur))
+            {
+                Debug.LogError($"[Couleurs] ReglagesJeu → Couleurs Hex, élément {i} : « {couleursHex[i]} » n'est pas une couleur (ex. #CC9C26). " +
+                               "On garde « Couleurs Lampe ».");
+                return;
+            }
+
+            string nom = nomsCouleursHex != null && i < nomsCouleursHex.Length && !string.IsNullOrWhiteSpace(nomsCouleursHex[i])
+                ? nomsCouleursHex[i].Trim()
+                : $"Couleur {i}";
+            couleurs[i] = new CouleurNommee(nom, couleur);
+        }
+
+        couleursLampe = couleurs;
+
+        string liste = "";
+        for (int i = 0; i < couleurs.Length; i++) liste += (i > 0 ? ", " : "") + $"{i} {couleurs[i].nom} {couleursHex[i]}";
+        Debug.Log($"[Couleurs] Couleurs de la LED de l'Arduino : {liste}");
     }
 
     /// <summary>Les nombres 0, 1, 2... (n-1) dans un ordre au hasard (mélange de Fisher-Yates).</summary>
@@ -177,6 +238,16 @@ public class ReglagesJeu : MonoBehaviour
     /// </summary>
     public void ChoisirTetes()
     {
+        // Têtes fixes : celles choisies, dans cet ordre. Si un numéro n'existe pas : au hasard, comme d'habitude.
+        if (tetesFixes && TetesChoisies(out int[] fixes))
+        {
+            TetesTombees = fixes;
+            CodeNumpad = "";
+            foreach (int place in fixes) CodeNumpad += tetes[place].numero;
+            Debug.Log($"[Têtes] Têtes FIXES (ReglagesJeu → Tetes Fixes) : {TexteTetesTombees()} → code {CodeNumpad}");
+            return;
+        }
+
         // Mélanger les places 0, 1, 2, 3, 4, puis garder les 2 premières.
         int[] melange = Melanger(tetes.Length);
 
@@ -195,6 +266,35 @@ public class ReglagesJeu : MonoBehaviour
         }
 
         Debug.Log($"[Têtes] Cette partie : {TexteTetesTombees()} → code {CodeNumpad}");
+    }
+
+    /// <summary>
+    /// La place dans « tetes » de « 1re Tete » et « 2e Tete ».
+    /// false (avec une erreur dans la Console) si un numéro n'existe pas ou si c'est deux fois la même tête.
+    /// </summary>
+    bool TetesChoisies(out int[] places)
+    {
+        string[] numeros = { (premiereTete ?? "").Trim(), (deuxiemeTete ?? "").Trim() };
+        places = new int[numeros.Length];
+
+        for (int i = 0; i < numeros.Length; i++)
+        {
+            string numero = numeros[i];
+            places[i] = System.Array.FindIndex(tetes, t => t != null && t.numero == numero);
+
+            if (places[i] < 0)
+            {
+                Debug.LogError($"[Têtes] Têtes fixes : aucune tête n'a le numéro « {numero} » (ReglagesJeu → Tetes). Têtes au hasard à la place.");
+                return false;
+            }
+        }
+
+        if (places[0] == places[1])
+        {
+            Debug.LogError($"[Têtes] Têtes fixes : la même tête ({numeros[0]}) deux fois. Têtes au hasard à la place.");
+            return false;
+        }
+        return true;
     }
 
     /// <summary>Ex. : « Lunettes (91) → Afro (25) ».</summary>

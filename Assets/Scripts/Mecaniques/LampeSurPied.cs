@@ -94,13 +94,31 @@ public class LampeSurPied : MonoBehaviour
 
     void Start()
     {
-        IndexCouleur = CouleurDeDepart();
+        IndexCouleur = SuitLArduino ? Capteurs.CouleurArduino : CouleurDeDepart();
         niveau = EstAllumee ? 1f : 0f;   // au départ : directement dans le bon état, sans fondu
         Afficher();
     }
 
+    /// <summary>true quand l'Arduino envoie la couleur de sa LED (Capteurs → Adresse Couleur Lampe) : la lampe la suit.</summary>
+    bool SuitLArduino
+    {
+        get
+        {
+            int index = Capteurs.CouleurArduino;
+            return index >= 0 && ReglagesJeu.Instance != null && index < ReglagesJeu.Instance.couleursLampe.Length;
+        }
+    }
+
     void Update()
     {
+        // La couleur de la LED de l'Arduino : la lampe affiche TOUJOURS la même, du début à la fin du jeu
+        // (même après l'énigme : la LED continue de changer au heurtoir, la lampe aussi).
+        if (SuitLArduino && IndexCouleur != Capteurs.CouleurArduino)
+        {
+            IndexCouleur = Capteurs.CouleurArduino;
+            Afficher();
+        }
+
         // Le fondu : la lampe glisse vers allumée ou éteinte, selon l'interrupteur.
         float cible = EstAllumee ? 1f : 0f;
         if (niveau == cible) return;
@@ -164,6 +182,8 @@ public class LampeSurPied : MonoBehaviour
         if (!EstAllumee) return;   // condition du document : la couleur ne change que si la lampe est allumée
         if (CouleurFixee) return;   // après l'énigme : la lampe tremble encore, mais garde sa couleur
 
+        if (SuitLArduino) return;   // c'est l'Arduino qui change la couleur (sa LED), la lampe la suit dans Update
+
         int nombreDeCouleurs = ReglagesJeu.Instance.couleursLampe.Length;
         IndexCouleur = (IndexCouleur + 1) % nombreDeCouleurs;
         Afficher();
@@ -176,6 +196,13 @@ public class LampeSurPied : MonoBehaviour
     /// </summary>
     public void FixerCouleur(string nom)
     {
+        if (SuitLArduino)
+        {
+            // La LED de l'Arduino ne sait pas que l'énigme est réussie : la lampe reste synchronisée avec elle.
+            Debug.Log($"[LampeSurPied] Couleur « {nom} » pas fixée : la lampe suit la LED de l'Arduino (/couleur).");
+            return;
+        }
+
         CouleurNommee[] couleurs = ReglagesJeu.Instance.couleursLampe;
         for (int i = 0; i < couleurs.Length; i++)
         {
