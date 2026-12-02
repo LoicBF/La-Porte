@@ -284,18 +284,18 @@ public class PanneauOperateur : MonoBehaviour
             Texte(gauche, "<b>Écrans</b>", 14, 22f);
             ecrans = Texte(gauche, "", 12, 34f);
 
-            ligne = Ligne(gauche, 30f);
+            ligne = Ligne(gauche, 36f);   // 36 : assez haut pour un texte sur 2 lignes
             Bouton(ligne, "Identifier (Ctrl+I)", ActiverEcrans.Identifier, out _);
             Bouton(ligne, "Chambre ↔ Corridor (Ctrl+X)", ActiverEcrans.EchangerChambreCorridor, out _);
 
-            ligne = Ligne(gauche, 30f);
+            ligne = Ligne(gauche, 36f);
             Bouton(ligne, "Debug → écran suivant (Ctrl+D)", ActiverEcrans.DebugEcranSuivant, out _);
             Bouton(ligne, "Par défaut (Ctrl+0)", ActiverEcrans.ParDefaut, out _);
 
             ligne = Ligne(gauche, 30f);
             Bouton(ligne, "", ActiverEcrans.BasculerApercus, out boutonApercus);
 
-            Intervalle(gauche, 8f);
+            Ressort(gauche, 8f);   // pousse « Quitter » tout en bas, à l'écart des autres boutons
             ligne = Ligne(gauche, 34f);
             boutonQuitter = Bouton(ligne, "", Quitter, out texteQuitter);
             ColorBlock rouge = boutonQuitter.colors;
@@ -358,9 +358,23 @@ public class PanneauOperateur : MonoBehaviour
         public void Montrer(bool visible, int ecran, GestionnaireEtapes jeu)
         {
             if (visible && canvas.targetDisplay != ecran) canvas.targetDisplay = ecran;
+            bool vientDApparaitre = visible && !racine.activeSelf;
             if (racine.activeSelf != visible) racine.SetActive(visible);
-            if (visible) Remplir(jeu);
+            if (!visible) return;
+
+            // La liste des touches (Ctrl+T) : tout de suite.
+            if (zoneTouches.activeSelf != touchesVisibles) zoneTouches.SetActive(touchesVisibles);
+
+            // Les textes : 5 fois par seconde, pas à chaque image. Les refaire 60 fois par seconde créait de la mémoire
+            // à jeter en continu, et Unity faisait régulièrement une pause pour la ramasser (petites saccades).
+            if (vientDApparaitre || Time.unscaledTime >= prochainRemplissage)
+            {
+                prochainRemplissage = Time.unscaledTime + 0.2f;
+                Remplir(jeu);
+            }
         }
+
+        float prochainRemplissage;
 
         void Remplir(GestionnaireEtapes jeu)
         {
@@ -416,8 +430,7 @@ public class PanneauOperateur : MonoBehaviour
                 ? "<b>Confirmer : cliquer encore (ou Ctrl+Q) pour QUITTER</b>"
                 : "QUITTER LE JEU  (Ctrl+Q, 2 fois)");
 
-            // La liste de toutes les touches (Ctrl+T), par-dessus le panneau.
-            if (zoneTouches.activeSelf != touchesVisibles) zoneTouches.SetActive(touchesVisibles);
+            // La liste de toutes les touches (Ctrl+T), par-dessus le panneau : les écrans en ce moment.
             if (touchesVisibles) Ecrire(ecransTouches, "<b>Les écrans en ce moment :</b>   " + ActiverEcrans.Description().Replace("\n", "   "));
 
             // Les écrans et les aperçus.
@@ -471,7 +484,7 @@ public class PanneauOperateur : MonoBehaviour
         static GameObject ConstruireListeTouches(Transform parent, out Text ecransMaintenant)
         {
             var fond = Creer<Image>("Toutes les touches (Ctrl+T)", parent);
-            fond.color = new Color(0.04f, 0.04f, 0.06f, 0.98f);   // bloque aussi les clics vers les boutons du panneau dessous
+            fond.color = new Color(0.04f, 0.04f, 0.06f, 1f);   // opaque, et bloque aussi les clics vers les boutons du panneau dessous
             Etirer(fond.rectTransform, 0f);
 
             RectTransform contenu = CreerZone("Contenu", fond.transform);
@@ -526,6 +539,7 @@ public class PanneauOperateur : MonoBehaviour
             Touche(droite, "S", "", "Sonnette");
             Touche(droite, "H", "", "Heurtoir");
             Touche(droite, "L", "", "Interrupteur : mode lumières ↔ mode couleurs");
+            Touche(droite, "L puis S", "", "Démarrer depuis l'écran titre (interrupteur + sonnette)");
             Touche(droite, "← →", "", "Poignée (garder la touche enfoncée)");
             Touche(droite, "B", "", "Numpad : bon code");
             Touche(droite, "M", "", "Numpad : mauvais code");
@@ -540,17 +554,17 @@ public class PanneauOperateur : MonoBehaviour
         static void TitreListe(Transform colonne, string titre)
         {
             Intervalle(colonne, 4f);
-            Texte(colonne, $"<color=#9fd0ff><b>{titre}</b></color>", 17, 24f);
+            Texte(colonne, $"<color=#9fd0ff><b>{titre}</b></color>", 17, 26f);
         }
 
         /// <summary>Une ligne de la liste : la touche de l'iPad (Ctrl + lettre), celle du Mac en gris, puis ce qu'elle fait.</summary>
         static void Touche(Transform colonne, string ipad, string mac, string quoi)
         {
-            RectTransform ligne = Ligne(colonne, 24f);
+            RectTransform ligne = Ligne(colonne, 28f);
             string touches = $"<color=#ffd27a><b>{ipad}</b></color>";
             if (!string.IsNullOrEmpty(mac)) touches += $"   <color=#8c8c8c>{mac}</color>";
-            Texte(ligne, touches, 15, 24f, 150f).alignment = TextAnchor.MiddleLeft;
-            Text texte = Texte(ligne, quoi, 15, 24f);
+            Texte(ligne, touches, 15, 28f, 150f).alignment = TextAnchor.MiddleLeft;
+            Text texte = Texte(ligne, quoi, 15, 28f);
             texte.alignment = TextAnchor.MiddleLeft;
             texte.GetComponent<LayoutElement>().flexibleWidth = 1f;
         }
@@ -620,9 +634,12 @@ public class PanneauOperateur : MonoBehaviour
         groupe.childForceExpandWidth = false;
         groupe.childForceExpandHeight = true;
 
+        // La ligne garde SA hauteur (sinon elle grandirait pour remplir la colonne) : la place en trop va
+        // au moniteur OSC (à droite) et à l'espace au-dessus de « Quitter » (à gauche).
         var element = zone.gameObject.AddComponent<LayoutElement>();
         element.minHeight = hauteur;
         element.preferredHeight = hauteur;
+        element.flexibleHeight = 0f;
         return zone;
     }
 
@@ -631,6 +648,15 @@ public class PanneauOperateur : MonoBehaviour
         var element = CreerZone("Espace", parent).gameObject.AddComponent<LayoutElement>();
         element.minHeight = hauteur;
         element.preferredHeight = hauteur;
+    }
+
+    /// <summary>Un espace qui prend toute la hauteur qui reste dans la colonne (au moins « minimum »).</summary>
+    static void Ressort(Transform parent, float minimum)
+    {
+        var element = CreerZone("Espace (flexible)", parent).gameObject.AddComponent<LayoutElement>();
+        element.minHeight = minimum;
+        element.preferredHeight = minimum;
+        element.flexibleHeight = 1f;
     }
 
     /// <summary>Donne une largeur fixe à un bouton (sinon les boutons d'une ligne se partagent la largeur).</summary>

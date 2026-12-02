@@ -4,7 +4,12 @@ using UnityEngine.Playables;
 
 /// <summary>
 /// Fin : le bon code a été entré, la porte s'ouvre.
-/// Après quelques secondes, l'expérience recommence au début pour les prochains joueurs.
+///   1. Le monstre disparaît dans une coupure de courant (MonstreDirecteur, s'il est venu pendant la partie).
+///   2. Les têtes remontent dans la ventilation, la clé tombe, le concierge arrive : il prend la clé,
+///      la glisse dans la fente de la porte, puis repart.
+///   3. L'ÉCRAN DE FIN, comme l'écran titre (fond noir, le logo qui bat) : « Utilisez la clé pour ouvrir la porte
+///      et finir l'expérience ». Il arrive en fondu sur les deux écrans, quand le concierge est reparti.
+///   4. « Secondes Ecran Fin » (15 s) plus tard, l'expérience recommence à l'écran titre pour les prochains joueurs.
 /// </summary>
 public class EtapeFin : Etape
 {
@@ -30,7 +35,24 @@ public class EtapeFin : Etape
     [Tooltip("Adresse OSC envoyée avec 1 pour déverrouiller la vraie porte. Laisser vide s'il n'y a pas de serrure électrique.")]
     public string adresseOscPorte = "";
 
-    public float secondesAvantRecommencer = 30f;
+    [Header("Écran de fin (comme l'écran titre)")]
+    [Tooltip("Coché : quand le concierge est reparti, les deux écrans passent à l'écran de fin.\n" +
+             "Décoché : pas d'écran de fin, l'expérience recommence « Secondes Ecran Fin » après le départ du concierge.")]
+    public bool afficherEcranFin = true;
+    [Tooltip("Le texte, le logo, le battement de cœur et le fondu de l'écran de fin (mêmes réglages que l'écran titre).")]
+    public EcranTitre.Reglages ecranFin = new EcranTitre.Reglages
+    {
+        texte = "Utilisez la clé pour ouvrir la porte et finir l'expérience"
+    };
+    [Tooltip("Secondes entre le départ du concierge et l'écran de fin.")]
+    public float pauseAvantEcranFin = 1f;
+    [Tooltip("Secondes d'écran de fin, puis l'expérience recommence à l'écran titre.")]
+    public float secondesEcranFin = 15f;
+    [Tooltip("Filet de sécurité : l'écran de fin arrive au plus tard ces secondes après le bon code (si le concierge reste bloqué).")]
+    public float secondesMaxAvantEcranFin = 60f;
+
+    EcranTitre ecran;
+    float heureEcranFin = -1f;
 
 
     protected override void Entrer()
@@ -39,18 +61,37 @@ public class EtapeFin : Etape
         JouerSon(sonFin);
         if (timelineFin != null) timelineFin.Play();
 
-        StartCoroutine(MonstrePuisTetes());
-        StartCoroutine(AttendrePuisRecommencer());
+        heureEcranFin = -1f;
+        StartCoroutine(Deroulement());
     }
 
-    /// <summary>
-    /// D'abord le monstre disparaît dans une coupure de courant (MonstreDirecteur, s'il est venu pendant la partie),
-    /// puis les têtes remontent, la clé tombe et le concierge arrive.
-    /// </summary>
-    IEnumerator MonstrePuisTetes()
+    protected override void Sortir()
     {
+        if (ecran != null) Destroy(ecran.gameObject);
+        ecran = null;
+    }
+
+    IEnumerator Deroulement()
+    {
+        float limite = Time.time + secondesMaxAvantEcranFin;
+
+        // 1. Le monstre disparaît dans une coupure de courant (s'il est venu pendant la partie).
         yield return MonstreDirecteur.Victoire();
+
+        // 2. Les têtes remontent, la clé tombe, le concierge arrive... et on attend qu'il soit reparti.
         yield return TetesPuisCle();
+        ConciergeFin concierge = TrouverConcierge();
+        while (concierge != null && !concierge.Termine && Time.time < limite) yield return null;
+        if (pauseAvantEcranFin > 0f) yield return new WaitForSeconds(pauseAvantEcranFin);
+
+        // 3. L'écran de fin.
+        if (afficherEcranFin) ecran = EcranTitre.Creer(ecranFin, "Écran de fin (créé par 4 - Porte ouverte)", true);
+        heureEcranFin = Time.time;
+        Debug.Log($"[Fin] Écran de fin : retour à l'écran titre dans {secondesEcranFin:0} s.");
+
+        // 4. Puis l'écran titre, pour les prochains joueurs.
+        yield return new WaitForSeconds(secondesEcranFin);
+        Terminer();   // c'est la dernière étape : le gestionnaire recommence au début
     }
 
     /// <summary>Les têtes remontent dans la ventilation; quand elles sont rentrées, la clé tombe et le concierge arrive.</summary>
@@ -73,15 +114,27 @@ public class EtapeFin : Etape
         }
     }
 
-    IEnumerator AttendrePuisRecommencer()
+    /// <summary>Le concierge, parmi les « Objets à afficher » (null s'il n'y en a pas).</summary>
+    ConciergeFin TrouverConcierge()
     {
-        yield return new WaitForSeconds(secondesAvantRecommencer);
-        Terminer();   // c'est la dernière étape : le gestionnaire recommence au début
+        if (objetsAAfficher == null) return null;
+        foreach (GameObject objet in objetsAAfficher)
+        {
+            if (objet == null) continue;
+            ConciergeFin concierge = objet.GetComponentInChildren<ConciergeFin>(true);
+            if (concierge != null) return concierge;
+        }
+        return null;
     }
 
     public override string InfoOperateur()
     {
-        float reste = Mathf.Max(0f, secondesAvantRecommencer - TempsDansEtape);
-        return $"Bravo! Retour au début dans {reste:0} s.";
+        if (heureEcranFin >= 0f)
+        {
+            float reste = Mathf.Max(0f, secondesEcranFin - (Time.time - heureEcranFin));
+            return $"Écran de fin (« {ecranFin.texte} »). Retour à l'écran titre dans {reste:0} s.";
+        }
+        return "Bravo! Le monstre disparaît, les têtes remontent, la clé tombe et le concierge la glisse dans la fente. " +
+               $"Quand il est reparti : l'écran de fin, puis l'écran titre {secondesEcranFin:0} s plus tard.";
     }
 }

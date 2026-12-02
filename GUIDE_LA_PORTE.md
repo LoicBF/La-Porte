@@ -153,9 +153,9 @@ Relancer le menu **recalcule le trajet** (par exemple après avoir déplacé la 
 | 1 | Énigme des couleurs | **Le monstre arrive** (coupure de courant, il apparaît, puis il avance toutes les 30 s : voir « Le monstre » plus bas). **Locataire** : interrupteur → révèle l'ordre des couleurs et allume la lampe; poignée → promène la zone éclairée pour voir chaque couleur. **Visiteur** : heurtoir → couleur suivante; sonnette → sélectionne la couleur affichée (seulement si la lampe est allumée). | Les 3 couleurs sont sélectionnées dans l'ordre : **Bleu → Vert → Rouge**. | Rien à remettre |
 | 2 | Indices | Le jeu passe en **mode lumières** et y reste (plafond allumé, lampe éteinte, corridor en blanc), même si l'interrupteur est encore levé. **D'abord, le monstre prend la clé** : il passe le bras par la porte de la chambre et emporte la clé posée sur la table, encore vide (environ 3 s; voir « Le monstre »). **Ensuite**, Timeline `Indices` (2,1 s) : **2 têtes choisies au hasard** parmi les 5 tombent de la ventilation du corridor, l'une après l'autre, dans un ordre au hasard, et restent pendues à une corde élastique (le heurtoir les fait bouger); **en même temps**, le journal de chaque tête tombe de la bibliothèque sur la table de la pièce, avec un leurre (le journal d'une autre tête) : 4 journaux sur la table, à des places au hasard (JournauxQuiTombent). | La Timeline est finie | La Timeline est mise à sa dernière image (têtes pendues, journaux sur la table) |
 | 3 | Code du numpad | Le locataire décrit les têtes, dans l'ordre où elles sont tombées. Le visiteur trouve leurs numéros sur les journaux tombés : à la lumière il reconnaît les visages, dans le noir (interrupteur levé) il lit le numéro phosphorescent peint sur chaque visage. Il entre le code. **Le code change à chaque partie** : Unity l'envoie à TouchDesigner, qui le vérifie. Aucun texte n'est affiché : seulement des bips (bon / mauvais code). | TouchDesigner envoie « bon code » | Rien à remettre |
-| 4 | Porte ouverte | **Coupure de courant : le monstre disparaît** (si le bon code arrive avant la fin du temps du monstre). Puis les têtes remontent dans la ventilation, la clé tombe et le concierge vient la glisser dans la fente de la porte (voir « Les têtes » et « Le son »). Bips de fin (pas de texte). Envoi OSC de la serrure si une adresse est remplie (vide pour l'instant). | Après **30 s**, l'expérience recommence au début | — |
+| 4 | Porte ouverte | **Coupure de courant : le monstre disparaît** (si le bon code arrive avant la fin du temps du monstre). Puis les têtes remontent dans la ventilation, la clé tombe et le concierge vient la glisser dans la fente de la porte (voir « Les têtes » et « Le son »). Bips de fin. Envoi OSC de la serrure si une adresse est remplie (vide pour l'instant). Quand le concierge est reparti : l'**écran de fin** « Utilisez la clé pour ouvrir la porte et finir l'expérience » (voir « L'écran de fin ») | **15 s** après l'écran de fin, l'expérience recommence à l'écran titre | — |
 
-**Le temps est limité** : si le bon code n'est pas entré avant la fin du temps du monstre (2 minutes après son intro), **jumpscare** sur les deux écrans, puis l'expérience recommence au début (voir « Le monstre »).
+**Le temps est limité** : si le bon code n'est pas entré avant la fin du temps du monstre (2 minutes après son intro), **jumpscare** sur les deux écrans, puis l'expérience recommence au début (voir « Le monstre »). L'**horloge de la chambre** montre ce temps (section 10, « L'horloge de la chambre »).
 
 ### Le monstre
 
@@ -163,11 +163,11 @@ Le monstre de Loïc (`Assets/Model/Monstre.fbx`) joue sur les deux écrans en m�
 
 | Moment | Ce qui se passe |
 |---|---|
-| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). Les lumières **clignotent et s'éteignent** (écrans noirs). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est au fond puis repart (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
+| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). Les lumières **clignotent et s'éteignent** (écrans noirs). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est juste devant la porte (tout près de l'œilleton) puis repart au fond du corridor (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
 | **Avancées** | Ensuite, **toutes les 30 s**, il avance d'un cran (4 avancées) : 1. il réapparaît au fond du corridor; 2. il s'approche; 3. il sort au coin du corridor avec son os, et dans la chambre sa tête passe par la porte (`Piece_Etape3`); 4. il est juste devant l'œilleton, et sa tête reste dans la porte de la chambre |
 | **La clé** (après l'énigme des couleurs) | Au début de l'étape « 2 - Indices », **avant** que les têtes et les journaux tombent : il passe le bras par la porte de la chambre et prend **la clé de la scène** (`Couloir/Key`, sur la table encore vide), puis repart avec elle (`Cles_Table`, son `cle-prendre`). Sa propre clé (celle du FBX de Loïc) est toujours cachée. Sa tête n'apparaît dans la porte de la chambre (avancées 3 et 4) qu'**après** : si les joueurs sont lents, elle arrive juste après la prise de la clé. Le menu a placé la clé là où sa main se referme (la clé suit l'os de sa main) |
 | **Victoire** (bon code avant la fin) | Les lumières clignotent et s'éteignent **3 s**; elles se rallument : **le monstre a disparu**. Puis la fin habituelle (têtes, clé, concierge) |
-| **Temps fini** (30 s après la 4e avancée = 2 min) | **Jumpscare** sur les deux écrans (le monstre surgit dans une boîte noire, son `jumpscare`, les deux enceintes), puis l'expérience recommence au début |
+| **Temps fini** (30 s après la 4e avancée = 2 min) | Les lumières **clignotent et s'éteignent, et ne se rallument pas**. **3 s** plus tard, dans le noir : **jumpscare** sur les deux écrans (le monstre surgit dans une boîte noire, son `jumpscare`, les deux enceintes), puis l'expérience recommence au début |
 
 **L'intro ne joue qu'au début de l'expérience** (après l'écran titre). Quand l'opérateur change d'étape :
 
@@ -186,7 +186,7 @@ Réglages sur `Monstre → MonstreDirecteur` (on peut les changer pendant le Pla
 | Secondes Avant Intro | Combien de temps la scène est visible avant la coupure de l'intro (3 à 5 s) |
 | Duree Clignotement / Duree Noir Intro | Le clignotement avant le noir, puis le noir complet (le monstre apparaît pendant le noir) |
 | Secondes Immobile | Les lumières reviennent : il reste immobile ce temps-là avant son intro |
-| Pas Des Marqueurs | Les pas que Loïc a marqués dans `Debut_Piece`. Décoché : `intro-monstre-chambre` a déjà les pas. Cocher si on ne les entend pas |
+| Pas Des Marqueurs De Loic | Coché (par défaut) : les pas que Loïc a marqués dans ses animations. Pour l'instant, seulement l'intro de la chambre (`Debut_Piece` : 7 pas, toutes les 0,5 s de 2,5 à 5,5 s). Décocher si on les entend en double avec `intro-monstre-chambre`. Les events `Pas` ajoutés à la main jouent toujours |
 | Secondes Par Avancee | 30 s. Le temps total = 4 avancées × 30 s = 2 min |
 | Avancees | Pour chaque avancée : l'animation du corridor et celle qui suit en boucle, pareil pour la chambre (vide = rien ne change). Les noms sont ceux de Loïc |
 | Chambre Apres La Cle | Coché : sa tête dans la porte de la chambre (avancées 3 et 4) attend qu'il ait pris la clé |
@@ -196,13 +196,33 @@ Réglages sur `Monstre → MonstreDirecteur` (on peut les changer pendant le Pla
 | Son Prise Cle / Avance Son Prise Cle | Le son `cle-prendre` quand il l'attrape, dans la chambre (vide = pas de son) |
 | Duree Noir Victoire | Le noir de la victoire (3 s) |
 | Jumpscare Quand Temps Fini | Décoché : quand le temps est fini, il ne se passe rien (le monstre reste devant l'œilleton) |
+| Duree Clignotement Fin | Temps fini : le clignotement des lumières avant le noir (1,2 s) |
+| Secondes Noir Avant Jumpscare | Temps fini : le noir complet avant que le monstre surgisse (3 s) |
 | Secondes Apres Jumpscare | Pause sur la fin du jumpscare avant de recommencer |
+
+#### Les pas des avancées (comme le concierge)
+
+Les pas du monstre sont des **Animation Events `Pas`** placés à la main sur ses animations, comme les 4 pas du concierge sur *Marche*. Chaque event joue un pas (`monstre-pas-1` à `4` de Gabriel, au hasard) dans la pièce où il est : corridor = enceinte de **droite**, chambre = enceinte de **gauche**.
+
+Loïc a mis des marqueurs de pas **seulement dans l'intro de la chambre** (`Debut_Piece` : ils jouent tout seuls, case *Pas Des Marqueurs De Loic*). Les avancées n'en ont **aucun** : soit on les place soi-même (ci-dessous), soit on demande à Loïc d'ajouter des marqueurs `son_pas` dans Blender sur ces animations, comme dans `Debut_Piece`. Après sa livraison et le menu *Brancher le monstre*, ils jouent tout seuls.
+
+1. Dans le Project, cliquer sur **`Assets/Model/Monstre.fbx`** → dans l'Inspector, onglet **Animation**.
+2. Dans la liste des clips, choisir l'animation : **`Couloir_Etape1`** à **`Couloir_Etape4`** (les avancées dans le corridor), **`Piece_Etape3`**, **`Piece_Etape4`** (la chambre).
+3. Descendre à **Events**. Déplacer la barre de temps jusqu'à l'image où son pied touche le sol (l'aperçu en bas montre le monstre), puis **Add Event** → **Function : `Pas`**. Un event par pas.
+4. **Apply** (en bas de l'Inspector).
+5. Tester : Play, **Ctrl + N**, puis **Ctrl + M** quand la scène apparaît (l'intro tout de suite). Après l'intro, l'avancée 1 joue : fenêtre Game sur **Display 2** pour voir le corridor. **Ctrl + M** : l'avancée suivante.
+
+Pour décaler un pas : déplacer son event, puis **Apply** (hors du Play). Au moins 0,2 s entre deux pas, sinon le 2e est ignoré (*Ecart Minimum* sur le `SonsDePas` du monstre). Pour vérifier qu'un pas arrive : cocher *Journal* sur le `SonsDePas` de `Monstre (couloir)` (ou `Monstre (chambre)`) : chaque pas s'écrit dans la Console. Si l'aperçu ne montre pas bien le monstre, dézoomer avec la molette de la souris dans l'aperçu.
+
+Le menu *Brancher le monstre* garde ces events. Ça marche aussi sur ses autres animations (ex. l'intro `Porte_Repart`).
+
+On peut aussi **déplacer les marqueurs de Loïc** dans l'import (les events `Marqueur`, ex. les pas de `Debut_Piece` remis sur ses pieds) : le menu garde les marqueurs déplacés, et le dit dans son rapport. Ceux que personne n'a touchés suivent les livraisons de Loïc. Pour revenir aux siens : supprimer ces events dans l'import, puis refaire le menu.
 
 **Le jumpscare** est dans `Monstre → Jumpscare (boîte noire)`, loin du décor (X = −20) : la boîte noire de Loïc (6 × 4 × 6 m, avec un plancher qui cache ses jambes), une lumière Spot derrière la caméra (*Intensity* à régler), et deux caméras (une par écran, 90° comme dans le fichier de Loïc). Elles remplacent les caméras des joueurs seulement pendant le jumpscare.
 
 **La porte de la chambre** (`Door` du modèle Couloir) s'ouvre pendant le noir de l'intro, vers l'intérieur (`PorteQuiSouvre` sur `Monstre` : la charnière est le cercle jaune). Le monstre sort par là, puis y passe le bras et la tête. La scène est rechargée au recommencement : elle redevient fermée.
 
-**Nouvelle livraison de Loïc** : remplacer `Assets/Model/Monstre.fbx` et `Assets/Model/Monstre_animations.json` (ses fichiers, **sans les modifier**), puis menu **La Porte → Brancher le monstre** et Ctrl+S. Le menu règle l'import à partir du JSON (une animation par action de Blender, les boucles, les marqueurs → sons), refait `Assets/Animation/Monstre/Monstre.controller`, et crée ce qui manque dans la scène sans rien déplacer; les réglages de `MonstreDirecteur` sont gardés. Ses marqueurs `son_xxx` jouent le fichier `xxx` de `Assets/Audio` (ex. `son_jumpscare` → `jumpscare`), `evt_lumiere` fait clignoter les lumières. **Sa texture** : `Assets/Textures/Monstre.png` (pas encore livrée : le monstre est gris), puis refaire le menu. Le kit de Loïc (règles, scripts d'export) : `La Porte/Models/Monstre_Instructions`.
+**Nouvelle livraison de Loïc** : remplacer `Assets/Model/Monstre.fbx` et `Assets/Model/Monstre_animations.json` (ses fichiers, **sans les modifier**), puis menu **La Porte → Brancher le monstre** et Ctrl+S. Le menu règle l'import à partir du JSON (une animation par action de Blender, les boucles, les marqueurs → sons), refait `Assets/Animation/Monstre/Monstre.controller`, et crée ce qui manque dans la scène sans rien déplacer; les réglages de `MonstreDirecteur` sont gardés, comme les Animation Events **`Pas`** ajoutés à la main dans l'import et les marqueurs de Loïc déplacés à la main. Si Loïc change le rythme d'une animation, revérifier ses pas. Ses marqueurs `son_xxx` jouent le fichier `xxx` de `Assets/Audio` (ex. `son_jumpscare` → `jumpscare`), `evt_lumiere` fait clignoter les lumières. **Sa texture** : `Assets/Textures/Monstre.png` (pas encore livrée : le monstre est gris), puis refaire le menu. Le kit de Loïc (règles, scripts d'export) : `La Porte/Models/Monstre_Instructions`.
 
 ### L'écran titre (étape 0)
 
@@ -211,7 +231,7 @@ Réglages sur `Monstre → MonstreDirecteur` (on peut les changer pendant le Pla
 - **Un seul joueur agit** : le logo fait un battement plus fort (« ça a compté, il manque l'autre »).
 - **Les deux ensemble** : les deux écrans font un **fondu** de 2,5 s vers la scène, et l'étape 1 commence. Les objets se réveillent à la fin du fondu.
 - **Ctrl + N** (Page Down) : même fondu. **Sauter directement à une autre étape** (liste du panneau, Ctrl + E sur une autre étape) : pas d'écran titre.
-- Il revient tout seul à chaque retour au début (fin de l'expérience, Ctrl+R, retour automatique).
+- Il revient tout seul à chaque retour au début (après l'écran de fin, Ctrl+R, retour automatique).
 - Au clavier : **L** puis **S** (moins de 1,5 s entre les deux).
 
 **Le logo** : mettre le fichier dans **`Assets/Resources/Logo.png`** (PNG avec transparence) : il est trouvé tout seul. Ou le glisser dans *Ecran Titre → Logo* sur `0 - Attente des joueurs`. Sans logo, l'écran affiche « LA PORTE » en texte.
@@ -229,6 +249,26 @@ Réglages sur `Jeu → 0 - Attente des joueurs` :
 | Ecran Titre → Amplitude | De combien le logo grossit (0,08 = 8 %) |
 | Ecran Titre → Double Battement | Décoché : un seul gonflement doux au lieu du « boum-boum » |
 | Ecran Titre → Duree Fondu | La durée du fondu vers la scène (secondes) |
+
+### L'écran de fin (étape 4)
+
+Le même écran que l'écran titre (fond noir, le logo qui bat), avec le texte **« Utilisez la clé pour ouvrir la porte et finir l'expérience »**, sur les deux écrans.
+
+1. Le bon code : le monstre disparaît dans une coupure de courant, les têtes remontent, la clé tombe, le concierge la glisse dans la fente de la porte, puis **repart**.
+2. **1 s** après son départ, l'écran de fin arrive en **fondu** (2,5 s) par-dessus la scène.
+3. **15 s** plus tard, l'expérience recommence à l'**écran titre** : seul le texte change, le logo reste à sa place.
+
+Les objets sont en pause pendant l'écran de fin (comme pendant l'écran titre). Le panneau opérateur affiche le temps avant le retour à l'écran titre. Si le concierge reste bloqué, l'écran de fin arrive quand même 60 s après le bon code.
+
+Réglages sur `Jeu → 4 - Porte ouverte` :
+
+| Réglage | Effet |
+|---|---|
+| Afficher Ecran Fin | Décoché : pas d'écran de fin (l'expérience recommence quand même *Secondes Ecran Fin* après le départ du concierge) |
+| Ecran Fin → Texte / Taille Texte / Couleur Texte, Logo, Battements… | Comme l'écran titre. *Duree Fondu* = la durée du fondu d'apparition |
+| Pause Avant Ecran Fin | Secondes entre le départ du concierge et l'écran de fin (1 s) |
+| Secondes Ecran Fin | Combien de temps l'écran de fin reste, avant l'écran titre (15 s) |
+| Secondes Max Avant Ecran Fin | Filet de sécurité : l'écran de fin arrive au plus tard ces secondes après le bon code (60 s) |
 
 L'écran titre est créé par le script (`EcranTitre`) : **il n'y a rien à mettre dans la scène**. Il se dessine par-dessus les deux caméras des joueurs (un Canvas par écran, jamais sur l'écran debug), et suit les écrans si on les change (section 7). Le panneau opérateur dit « Objets en pause » pendant la pause. La pause est dans `Capteurs` (`Capteurs.EnPause`) : un nouveau script d'objet qui écoute `Capteurs` est donc en pause tout seul.
 
@@ -350,11 +390,12 @@ Le clavier de l'opérateur est celui de l'**iPad** (Magic Keyboard, en Sidecar) 
 | **Ctrl + E** | F5 | Rejouer l'étape en cours depuis son début |
 | **Ctrl + R** | Ctrl + R | Recommencer toute l'expérience |
 | **Ctrl + O** | F1 | Ouvrir / fermer le panneau **sur l'écran de la chambre**. Sur l'écran debug (iPad), il est toujours là |
+| **Ctrl + T** | F9 | **La liste de toutes les touches**, par-dessus le panneau (aussi le bouton *Toutes les touches*, en haut à droite). **Échap** la ferme aussi |
 | **Ctrl + Q** (2 fois) | Ctrl + Q (2 fois) | **Quitter le jeu.** 1re fois : le bouton Quitter devient « Confirmer »; 2e fois dans les 3 s : le jeu se ferme (dans l'éditeur : arrête le Play). Aussi le bouton rouge **QUITTER LE JEU** du panneau (2 clics) |
 | **Ctrl + I** | F2 | Identifier les écrans : gros numéro + rôle sur chaque écran, 4 s |
 | **Ctrl + X** | F3 | Échanger les écrans de la chambre et du corridor |
 | **Ctrl + D** | F4 | Envoyer le debug à l'écran suivant |
-| **Ctrl + A** | F6 | Aperçus en direct de la chambre et du corridor sur le debug : oui / non |
+| **Ctrl + A** | F6 | Aperçus en direct de la chambre et du corridor dans le panneau : oui / non |
 | **Ctrl + 0** | Ctrl + 0 | Écrans par défaut : chambre 1, corridor 2, debug 3 |
 | **Ctrl + M** | F7 | Le monstre avance tout de suite (avant son intro : l'intro tout de suite) |
 | **Ctrl + J** | F8 | Temps fini tout de suite : jumpscare, puis l'expérience recommence |
@@ -370,7 +411,7 @@ Le clavier de l'opérateur est celui de l'**iPad** (Magic Keyboard, en Sidecar) 
 
 **Toutes les touches marchent, panneau ouvert OU fermé.** Pour couper les touches de simulation (S, H, L, ← →, B, M), décocher *Simulation Clavier* sur `Jeu → PanneauOperateur`. Les raccourcis avec Control (et les touches F) marchent toujours. Quand **control** est enfoncé, les lettres ne simulent **pas** les capteurs (Ctrl + une lettre = un raccourci de l'opérateur).
 
-> Sur un clavier de Mac, les touches F1 à F6 s'utilisent avec **fn** (fn + F1…), sauf si l'option « Utiliser les touches F1, F2, etc. comme touches de fonction standard » est cochée dans Réglages Système → Clavier.
+> Sur un clavier de Mac, les touches F1 à F9 s'utilisent avec **fn** (fn + F1…), sauf si l'option « Utiliser les touches F1, F2, etc. comme touches de fonction standard » est cochée dans Réglages Système → Clavier.
 
 Dans le panneau (écran debug, ou Ctrl + O) :
 
@@ -381,7 +422,10 @@ Dans le panneau (écran debug, ou Ctrl + O) :
 - **Test des enceintes** : « Bip CHAMBRE » / « Bip CORRIDOR » joue 3 bips dans une seule pièce (pour vérifier le câblage);
 - le **moniteur OSC** : chaque adresse reçue, sa valeur et il y a combien de temps. Vert = reçu il y a moins de 2 s. Si rien n'arrive, le problème est côté TouchDesigner, Arduino ou réseau, pas dans Unity;
 - **Écrans** : quel écran affiche quoi, et les boutons Identifier (Ctrl+I), Chambre ↔ Corridor (Ctrl+X), Debug → écran suivant (Ctrl+D), Par défaut (Ctrl+0), Aperçus (Ctrl+A);
-- sur l'écran debug seulement : les **aperçus en direct** de la chambre et du corridor (ce que voient les joueurs).
+- en bas à droite : les **aperçus en direct** de la chambre et du corridor (ce que voient les joueurs), dans les deux panneaux (écran debug, et Ctrl + O sur la chambre). Dans l'éditeur : *Display 3* de la fenêtre Game, ou Ctrl + O sur le *Display 1*;
+- en haut à droite : le bouton **Toutes les touches (Ctrl+T)** : la liste de toutes les touches, par-dessus le panneau. Pour la fermer : *Fermer*, Ctrl + T ou Échap.
+
+Le panneau s'adapte à la forme de l'écran : rien ne dépasse, même dans une fenêtre Game étirée en largeur (l'iPad, plus haut, donne plus de place au moniteur OSC).
 
 Le panneau est fait de Canvas (comme l'écran titre) : il est créé par le script, il n'y a rien à mettre dans la scène. Le clavier marche toujours. **La souris est toujours visible**, aussi dans le build : on peut cliquer sur les boutons avec le trackpad de l'iPad (à tester : macOS doit laisser Unity recevoir les clics sur cet écran). Attention : si on la promène sur l'écran d'une pièce, les joueurs la voient. Le doigt sur l'écran de l'iPad ne clique pas dans Unity.
 
@@ -418,7 +462,7 @@ macOS numérote les écrans lui-même : l'écran principal (celui avec la barre 
 
 **Moins de 3 écrans** (ex. : l'iPad n'est pas connecté) : pas d'écran debug; le panneau revient sur l'écran de la chambre avec Ctrl + O (ou F1), comme avant. Le choix retenu pour l'iPad est gardé pour la prochaine fois.
 
-**Les aperçus** (Ctrl + A, ou le bouton dans le panneau) : deux petites caméras copient la `Room Camera` et la `Corridor Camera` et affichent ce que voient les joueurs sur le debug. Elles font travailler l'ordi un peu plus : les couper (Ctrl + A) si le jeu ralentit. Leur taille se règle sur `Jeu → ActiverEcrans → Taille Apercus`. Le choix (oui / non) est retenu.
+**Les aperçus** (Ctrl + A, ou le bouton dans le panneau) : deux petites caméras copient la `Room Camera` et la `Corridor Camera` et affichent ce que voient les joueurs dans le panneau (l'écran debug, et l'écran de la chambre quand le panneau y est ouvert avec Ctrl + O). Elles font travailler l'ordi un peu plus : les couper (Ctrl + A) si le jeu ralentit. Leur taille se règle sur `Jeu → ActiverEcrans → Taille Apercus`. Le choix (oui / non) est retenu.
 
 > **Si un écran reste noir ou qu'une fenêtre passe derrière les autres :** dans Réglages Système → Bureau et Dock, vérifier que « Les écrans disposent de Spaces distincts » est coché, puis relancer le build.
 
@@ -460,17 +504,19 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 | `lum-corridor-eteint` / `lum-corridor-allume` | Interrupteur levé (le corridor s'assombrit) / baissé (tout se rallume). Plus joués à partir de l'étape 2 : le corridor reste tout allumé | Corridor |
 | `vent-tete-tombe` | Étape 2 : **une seule fois**, en même temps que l'animation de la vent (coups, charnière, corde). Pour le décaler : *Decalage Son* sur `Têtes qui tombent` | Corridor |
 | `journal-tombe` | Chaque journal qui glisse de l'étagère | Chambre |
-| `ambiance-appart` / `ambiance-corridor` | En boucle, du lancement à la fin. Ne se coupe pas quand la scène se recharge (`AmbianceContinue`) | Chambre / Corridor |
+| `ambiance-appart` / `ambiance-corridor` | Du lancement à la fin, sans coupure (`AmbianceContinue`, voir plus bas) | Chambre / Corridor |
 | `bon-code` / `porte-ouverte` | Étape 3 : bon code / étape 4 : la porte s'ouvre | Les deux |
 | `mauvais-code` | Étape 3 : mauvais code | Chambre |
 | `concierge-pas-1`, `-2`… | Étape 4 : chaque pas du concierge (voir plus bas) | Corridor |
 | `cle-prendre` | Étape 4 : le concierge attrape la clé, puis la glisse dans la fente de la porte (calé sur *Moment Main Sur Cle* / *Moment Main Dans Fente*; les *Avance Son…* = le silence au début du fichier). Aussi au début de l'étape 2 : le monstre prend la clé de la table (menu **Brancher le monstre**) | Corridor (concierge) / Chambre (monstre) |
 | `intro-monstre-corridor` / `intro-monstre-chambre` | L'intro du monstre, en même temps que son animation (menu **Brancher le monstre**, section 4) | Corridor / Chambre |
-| `jumpscare` | Le jumpscare (temps fini), par le marqueur `son_jumpscare` de l'animation | Les deux |
-| `monstre-pas-N` | Les pas du monstre (marqueurs `son_pas`), seulement si *Pas Des Marqueurs* est coché sur `MonstreDirecteur` | Chambre |
+| `jumpscare` | Le jumpscare (temps fini), par le marqueur `son_jumpscare` de l'animation (s'il ne l'a pas lancé, `MonstreDirecteur` le lance). La console / le `Player.log` du build écrit « Son du jumpscare : … joue : True » | Les deux |
+| `monstre-pas-N` | Les pas du monstre : les marqueurs `son_pas` de Loïc (pour l'instant, l'intro de la chambre; case *Pas Des Marqueurs De Loic* sur `MonstreDirecteur`), et les Animation Events `Pas` placés à la main sur ses animations (section 4, « Les pas des avancées ») | Là où il est (corridor ou chambre) |
 | `jumpscare-monstre-2` | Pas utilisé (une autre version du jumpscare) | — |
 
-**Les pas (au hasard, comme dans House Breach).** Chaque pas joue une variante au hasard, avec un pitch (hauteur et vitesse) et un volume au hasard. C'est le script `AudioEvent` de House Breach : le menu crée `Concierge_Pas.asset` et `Monstre_Pas.asset` à côté des fichiers. **Pour régler** : sélectionner l'asset → *Pitch Range* (ex. 0,9 à 1,1) et *Volume Range*. Le menu ne touche plus jamais à ces réglages; il ajoute seulement les nouvelles variantes (`concierge-pas-5`…). Le concierge a un `SonsDePas` : ses pas viennent de **4 Animation Events `Pas`** placés à la main sur le clip *Marche* (`Concierge_Walk.fbx` → onglet Animation → Events), *Detecter Les Pieds* décoché. Pour décaler un pas : déplacer son event, puis **Apply**. La case *Journal* écrit chaque pas dans la Console (diagnostic). Le monstre appellera `Pas` par ses marqueurs `son_pas`.
+**Les ambiances** (`AmbianceContinue`, sur `Ambiance chambre` et `Ambiance corridor`) : les fichiers de Gabriel **montent** pendant 130 s (presque silencieux au début, forts à la fin). Ils ne sont donc pas faits pour boucler : reprendre au début ferait tomber le son d'un coup (−20 dB → −47 dB, on entendait une coupure vers la fin). Arrivée au bout, l'ambiance reboucle plutôt sur ses **20 dernières secondes**, en fondu enchaîné : elle reste au niveau de la fin aussi longtemps qu'il faut. Elle continue quand l'opérateur change d'étape; quand l'expérience **recommence à l'écran titre** (Ctrl + R, la fin, le jumpscare), elle s'éteint en 2 s et repart du début, pour que chaque groupe entende la montée en entier. Réglages sur l'objet : *Secondes De Fin En Boucle* (20 s) et *Duree Fondu* (2 s). Si Gabriel fait un jour une version qui boucle, elle marchera telle quelle.
+
+**Les pas (au hasard, comme dans House Breach).** Chaque pas joue une variante au hasard, avec un pitch (hauteur et vitesse) et un volume au hasard. C'est le script `AudioEvent` de House Breach : le menu crée `Concierge_Pas.asset` et `Monstre_Pas.asset` à côté des fichiers. **Pour régler** : sélectionner l'asset → *Pitch Range* (ex. 0,9 à 1,1) et *Volume Range*. Le menu ne touche plus jamais à ces réglages; il ajoute seulement les nouvelles variantes (`concierge-pas-5`…). Le concierge a un `SonsDePas` : ses pas viennent de **4 Animation Events `Pas`** placés à la main sur le clip *Marche* (`Concierge_Walk.fbx` → onglet Animation → Events), *Detecter Les Pieds* décoché. Pour décaler un pas : déplacer son event, puis **Apply**. La case *Journal* écrit chaque pas dans la Console (diagnostic). Le monstre : pareil, des Animation Events `Pas` sur ses animations dans `Monstre.fbx` (section 4, « Les pas des avancées »).
 
 **Le style PS1 des fichiers** : avant de les mettre dans `Assets/Audio`, tous les fichiers de Gabriel passent par `Outils/ps1_crush.py` avec **exactement** ces réglages (ceux de tous les sons du jeu) :
 
@@ -678,6 +724,29 @@ ou un autre « Apply Scalings », les objets dont l'échelle n'est pas 1 (Fan, O
 Menu **La Porte → Tout rebrancher (après un export du Couloir)** : vérifie le FBX, rouvre la scène **telle qu'enregistrée**
 (les changements pas enregistrés sont d'abord copiés dans `Assets/Scenes/Sauvegardes`), remet ce qui manque (caméra de la chambre,
 vent animée, étincelles, sons, fil de la lampe…), remesure les journaux, cherche les références cassées. Rapport complet dans la Console.
+
+### L'horloge de la chambre (le temps du monstre)
+
+Une horloge à DEL rouge, comme une vraie : elle montre le temps qui reste avant le jumpscare (**02:00 → 00:00**). Dans Blender, on fait **seulement le boîtier** : les chiffres sont dessinés par Unity (`HorlogeCompteARebours`, 7 segments rouges émissifs, aucune image).
+
+**Dans Blender** (`Couloir (réparé).blend`, après un commit) :
+
+1. **Le mur** : clic sur `Camera Room` → **Ctrl+Numpad 0** (la vue du visiteur). La mettre **près de la caméra** : c'est un œilleton très grand angle (125° en hauteur), au centre tout paraît petit. Largeur de l'horloge ≈ **0,55 × sa distance à la caméra** (à 1 m : 55 cm; à 2 m : 1,1 m). Pas sur la porte de la chambre (elle s'ouvre pendant l'intro).
+2. **Le cadre** : Shift+A → Mesh → Cube. N → Item → Dimensions **0,50 × 0,05 × 0,22 m** (le 0,05 = l'épaisseur, sur l'axe qui va dans le mur). Le coller au mur. **Ctrl+A → Scale** (seulement sur l'horloge). F2 → **`Horloge_Cadre`**. Coins arrondis : modificateur **Bevel**, 0,015 m, 3 segments (ne pas l'appliquer).
+3. **L'écran** : cadre sélectionné, **Shift+D** puis **Esc**. Enlever le Bevel de la copie. Dimensions **0,44 × 0,01 × 0,16 m**. L'avancer pour qu'il **dépasse d'environ 3 mm** devant le cadre (vue de côté : Numpad 1 ou 3). **Ctrl+A → Scale**. F2 → **`Horloge_Ecran`**. Un **plan** marche aussi (ex. dans un creux à l'avant du cadre) : les chiffres se posent dessus, du côté de la caméra de la chambre.
+4. **Pas de chiffres.** Matériaux : n'importe lesquels (Unity les remplace). Les deux noms ne doivent plus changer.
+5. Exporter avec le préréglage **La Porte - Couloir** (plus haut). La Console de Unity dit « ℹ 2 nouvel(s) objet(s) » : c'est normal.
+
+**Dans Unity** : menu **La Porte → Brancher l'horloge**, puis **Ctrl+S**. Le menu met des matériaux PSX (`Assets/Materials/Horloge` : cadre gris clair, écran noir, chiffres rouges émissifs), ajoute `HorlogeCompteARebours` sur l'écran, et **mesure si l'horloge se lit** dans la vue de la chambre : 8 % de la largeur de l'écran et plus = bien lisible; moins de 5 % = trop petite (la rapprocher ou l'agrandir dans Blender, réexporter, refaire le menu).
+
+Ce qu'elle affiche :
+
+- avant que le monstre commence (écran titre, intro) : **02:00**, fixe;
+- pendant ses avancées : le compte à rebours, les deux points clignotent;
+- victoire : elle s'arrête sur le temps qui restait; temps fini : **00:00**;
+- changement d'étape par l'opérateur : elle reprend au bon temps (comme le monstre).
+
+Réglages sur `Horloge_Ecran → HorlogeCompteARebours` (aussi pendant le Play) : *Couleur*, *Intensite Lueur* (la force du rouge émissif), *Segments Eteints* (0 = invisibles, 0,1 = on les devine), *Marge*, *Epaisseur*, *Largeur Chiffre*, *Inclinaison* (chiffres penchés), *Zero Devant* (02:00 ou « 2:00 »), *Deux Points Clignotent*. Les chiffres suivent la taille de l'écran noir.
 
 ### Ce qui ne dépend plus de Blender
 

@@ -163,6 +163,8 @@ public class GestionnaireEtapes : MonoBehaviour
     {
         if (minutesInactiviteAvantRetour <= 0f) return;
         if (IndexActuel <= 0) return;   // déjà au début : rien à faire
+        // Le monstre compte ses 2 minutes : c'est lui qui finit la partie (jumpscare), pas le retour automatique.
+        if (MonstreDirecteur.CompteARebours) return;
 
         float limite = minutesInactiviteAvantRetour * 60f;
         bool personneNeTouche = Time.time - Capteurs.HeureDernierContact > limite;

@@ -72,9 +72,10 @@ public class MonstreDirecteur : MonoBehaviour
     public AudioSource sonIntroCouloir;
     [Tooltip("Le son de l'intro dans la chambre (intro-monstre-chambre), joué avec son animation.")]
     public AudioSource sonIntroChambre;
-    [Tooltip("Les pas des marqueurs « son_pas » de Loïc pendant l'intro de la chambre.\n" +
-             "Décoché par défaut : « intro-monstre-chambre » de Gabriel semble déjà contenir les pas. Cocher si on ne les entend pas.")]
-    public bool pasDesMarqueurs = false;
+    [Tooltip("Les pas que Loïc a marqués dans ses animations (marqueurs « son_pas »). Pour l'instant : seulement l'intro de la chambre\n" +
+             "(Debut_Piece, 7 pas). Décocher si on les entend en double : « intro-monstre-chambre » de Gabriel semble déjà contenir des pas.\n" +
+             "Ne touche pas aux Animation Events « Pas » ajoutés à la main dans l'import (comme le concierge) : eux jouent toujours.")]
+    public bool pasDesMarqueursDeLoic = true;
 
     [Header("2. Avancées")]
     [Tooltip("Secondes entre deux avancées. Le temps est fini une avancée après la dernière (4 × 30 s = 2 minutes).")]
@@ -116,6 +117,10 @@ public class MonstreDirecteur : MonoBehaviour
     [Header("4. Temps fini : jumpscare, puis on recommence")]
     [Tooltip("Décoché : quand le temps est fini, le monstre reste là et rien ne se passe.")]
     public bool jumpscareQuandTempsFini = true;
+    [Tooltip("Le temps est fini : les lumières clignotent (ces secondes), puis s'éteignent pour de bon (elles ne se rallument pas).")]
+    public float dureeClignotementFin = 1.2f;
+    [Tooltip("Secondes dans le noir complet avant que le monstre surgisse (le jumpscare).")]
+    public float secondesNoirAvantJumpscare = 3f;
     public string clipJumpscare = "Jumpscare";
     [Tooltip("La boîte noire du jumpscare (cachée en dehors du jumpscare). Loin du décor : X = -20.")]
     public GameObject decorJumpscare;
@@ -132,6 +137,7 @@ public class MonstreDirecteur : MonoBehaviour
     int avancee;                  // 0 = pas encore; 1, 2, 3, 4
     float heureProchaine = -1f;   // la prochaine avancée (ou le temps fini après la dernière)
     float heureIntro = -1f;
+    float restantALaVictoire = -1f;   // à la victoire, l'horloge de la chambre s'arrête sur ce temps
     bool montre;                  // le monstre est apparu au moins une fois
     Coroutine deroulement;
 
@@ -178,6 +184,31 @@ public class MonstreDirecteur : MonoBehaviour
         Instance.deroulement = Instance.StartCoroutine(Instance.TempsFini(true));
     }
 
+    /// <summary>
+    /// Pour l'horloge de la chambre (HorlogeCompteARebours) : les secondes qui restent avant le jumpscare.
+    /// Avant que le monstre commence (écran titre, intro) : le temps total (4 × 30 s = 2 minutes). Figé à la victoire.
+    /// 0 quand le temps est fini. -1 = pas de monstre dans la scène.
+    /// </summary>
+    public static float SecondesRestantes
+    {
+        get
+        {
+            if (Instance == null) return -1f;
+            MonstreDirecteur m = Instance;
+            switch (m.phase)
+            {
+                case Phase.Avancees: return m.TempsRestant();
+                case Phase.Jumpscare: return 0f;
+                case Phase.Victoire:
+                case Phase.Fini: return Mathf.Max(0f, m.restantALaVictoire);
+                default: return m.TempsTotal;
+            }
+        }
+    }
+
+    /// <summary>Vrai pendant que le temps file (ses avancées) : les deux points de l'horloge clignotent.</summary>
+    public static bool CompteARebours => Instance != null && Instance.phase == Phase.Avancees;
+
     /// <summary>Une ligne pour le panneau opérateur.</summary>
     public static string InfoOperateur()
     {
@@ -201,7 +232,7 @@ public class MonstreDirecteur : MonoBehaviour
             case Phase.Victoire:
                 return "<b>Monstre</b> : victoire! Il disparaît dans le noir.";
             case Phase.Jumpscare:
-                return "<b>Monstre</b> : JUMPSCARE, puis on recommence.";
+                return "<b>Monstre</b> : temps fini. Coupure de courant, jumpscare dans le noir, puis on recommence.";
             default:
                 return m.montre ? "<b>Monstre</b> : parti." : "<b>Monstre</b> : pas dans cette partie (on a sauté directement à la fin).";
         }
@@ -233,7 +264,14 @@ public class MonstreDirecteur : MonoBehaviour
         if (monstreChambre != null) monstreChambre.gameObject.SetActive(false);
         if (monstreJumpscare != null) monstreJumpscare.gameObject.SetActive(false);
         if (decorJumpscare != null) decorJumpscare.SetActive(false);
-        if (monstreChambre != null) monstreChambre.jouerLesPas = pasDesMarqueurs;
+        if (monstreCouloir != null) monstreCouloir.jouerLesPas = pasDesMarqueursDeLoic;
+        if (monstreChambre != null) monstreChambre.jouerLesPas = pasDesMarqueursDeLoic;
+
+        // Ses sons sont chargés d'avance : dans le build, rien ne doit attendre le disque au moment où ils jouent.
+        foreach (AudioSource son in new[] { sonIntroCouloir, sonIntroChambre, sonPriseCle, sonJumpscare })
+        {
+            if (son != null && son.clip != null) son.clip.LoadAudioData();
+        }
 
         deroulement = StartCoroutine(Deroulement());
     }
@@ -487,6 +525,7 @@ public class MonstreDirecteur : MonoBehaviour
         deroulement = null;
         priseDeLaCle = null;
         rattrapageChambre = null;
+        restantALaVictoire = phase == Phase.Avancees ? TempsRestant() : TempsTotal;   // l'horloge de la chambre s'arrête là
         phase = Phase.Victoire;
         Debug.Log("[Monstre] Victoire avant la fin du temps : coupure de courant, le monstre disparaît.");
 
@@ -515,10 +554,19 @@ public class MonstreDirecteur : MonoBehaviour
 
         phase = Phase.Jumpscare;
         ArreterLaChambre();
-        Debug.Log(parOperateur ? "[Monstre] Ctrl+J : jumpscare, puis on recommence." : "[Monstre] Temps fini : jumpscare, puis on recommence.");
+        Debug.Log(parOperateur ? "[Monstre] Ctrl+J : coupure de courant, jumpscare, puis on recommence."
+                               : "[Monstre] Temps fini : coupure de courant, jumpscare, puis on recommence.");
 
-        // Les caméras du jumpscare remplacent celles des joueurs, sur les mêmes écrans.
-        Coupure.Obtenir().Opacite = 0f;
+        // 1. Les lumières clignotent et s'éteignent... et ne se rallument pas.
+        Coupure noir = Coupure.Obtenir();
+        yield return noir.Clignoter(dureeClignotementFin);
+        if (monstreCouloir != null) monstreCouloir.Cacher();
+        if (monstreChambre != null) monstreChambre.Cacher();
+        Arreter(sonIntroCouloir);
+        Arreter(sonIntroChambre);
+        yield return new WaitForSeconds(secondesNoirAvantJumpscare);
+
+        // 2. Dans le noir, le monstre surgit : les caméras du jumpscare remplacent celles des joueurs, sur les mêmes écrans.
         if (decorJumpscare != null) decorJumpscare.SetActive(true);
         ActiverEcrans ecrans = FindFirstObjectByType<ActiverEcrans>();
         if (camerasJumpscare != null && camerasJumpscare.Length >= 2)
@@ -535,19 +583,30 @@ public class MonstreDirecteur : MonoBehaviour
             if (ecrans.cameraChambre != null) ecrans.cameraChambre.enabled = false;
             if (ecrans.cameraCorridor != null) ecrans.cameraCorridor.enabled = false;
         }
-        if (monstreCouloir != null) monstreCouloir.Cacher();
-        if (monstreChambre != null) monstreChambre.Cacher();
-        Arreter(sonIntroCouloir);
-        Arreter(sonIntroChambre);
+        noir.Opacite = 0f;
 
-        // Le monstre surgit (son marqueur son_jumpscare joue le son).
         float duree = 0f;
         if (monstreJumpscare != null)
         {
             monstreJumpscare.Jouer(clipJumpscare);
             duree = Longueur(monstreJumpscare, clipJumpscare);
         }
-        if (sonJumpscare != null && sonJumpscare.clip != null) duree = Mathf.Max(duree, sonJumpscare.clip.length);
+
+        // Le son : lancé par le marqueur « son_jumpscare » de Loïc, au début de l'animation. Filet de sécurité :
+        // s'il ne joue toujours pas 2 images plus tard, on le lance nous-mêmes.
+        yield return null;
+        yield return null;
+        if (sonJumpscare != null && sonJumpscare.clip != null)
+        {
+            if (!sonJumpscare.isPlaying)
+            {
+                sonJumpscare.Play();
+                Debug.Log("[Monstre] Le marqueur son_jumpscare n'a pas lancé le son : lancé directement.");
+            }
+            Debug.Log($"[Monstre] Son du jumpscare : « {sonJumpscare.clip.name} » ({sonJumpscare.clip.length:0.0} s), " +
+                      $"joue : {sonJumpscare.isPlaying}, volume {sonJumpscare.volume:0.00}.");
+            duree = Mathf.Max(duree, sonJumpscare.clip.length);
+        }
         yield return new WaitForSeconds(duree + secondesApresJumpscare);
 
         // Noir, puis on recommence au début (la scène est rechargée : tout revient comme avant).
@@ -565,6 +624,8 @@ public class MonstreDirecteur : MonoBehaviour
         GestionnaireEtapes jeu = GestionnaireEtapes.Instance;
         return jeu != null && jeu.Etapes != null && jeu.IndexActuel >= 1 && !Capteurs.EnPause && !EcranTitre.EstAffiche;
     }
+
+    float TempsTotal => Mathf.Max(0, avancees.Length) * secondesParAvancee;
 
     float TempsRestant()
     {

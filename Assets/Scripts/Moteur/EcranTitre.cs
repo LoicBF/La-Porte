@@ -8,6 +8,9 @@ using UnityEngine.UI;
 /// Créé par l'étape « 0 - Attente des joueurs » (EtapeAttente) : on n'a rien à mettre dans la scène.
 /// Quand l'expérience démarre, Disparaitre() fait un fondu au noir → scène, puis l'objet se détruit tout seul.
 ///
+/// Le même écran sert d'ÉCRAN DE FIN (créé par l'étape « 4 - Porte ouverte », EtapeFin), avec son propre texte :
+/// il arrive en fondu par-dessus la scène, et il reste jusqu'au retour à l'écran titre.
+///
 /// Tant qu'il existe (fondu compris), les capteurs sont EN PAUSE (Capteurs.EnPause) : rien ne change dans le décor
 /// et aucun son d'objet ne joue. Les joueurs découvrent donc la scène dans son état de départ.
 ///
@@ -45,8 +48,8 @@ public class EcranTitre : MonoBehaviour
         [Tooltip("Coché : double battement « boum-boum » comme un vrai cœur. Décoché : un seul gonflement doux.")]
         public bool doubleBattement = true;
 
-        [Header("Fondu au démarrage")]
-        [Tooltip("Durée du fondu (secondes) entre l'écran titre et la scène, sur les deux écrans.")]
+        [Header("Fondu")]
+        [Tooltip("Durée du fondu (secondes) entre cet écran et la scène, sur les deux écrans.")]
         public float dureeFondu = 2.5f;
     }
 
@@ -60,17 +63,30 @@ public class EcranTitre : MonoBehaviour
 
     float coup;             // petit battement en plus quand un des deux joueurs fait sa part (0 à 1)
     float debutFondu = -1f;
+    float debutApparition = -1f;
 
 
-    // ---------- Utilisé par EtapeAttente ----------
+    // ---------- Utilisé par EtapeAttente (l'écran titre) et EtapeFin (l'écran de fin) ----------
 
-    public static EcranTitre Creer(Reglages reglages)
+    /// <summary>Crée l'écran. « enFondu » : il apparaît en fondu par-dessus la scène (l'écran de fin).</summary>
+    public static EcranTitre Creer(Reglages reglages, string nom = "Écran titre (créé par 0 - Attente des joueurs)", bool enFondu = false)
     {
-        var objet = new GameObject("Écran titre (créé par 0 - Attente des joueurs)");
+        var objet = new GameObject(nom);
         var ecran = objet.AddComponent<EcranTitre>();
         ecran.reglages = reglages;
         ecran.Construire();
+        if (enFondu) ecran.Apparaitre();
         return ecran;
+    }
+
+    /// <summary>Fondu de la scène vers cet écran, sur les deux écrans des joueurs.</summary>
+    public void Apparaitre()
+    {
+        debutApparition = Time.unscaledTime;
+        foreach (CanvasGroup groupe in groupes)
+        {
+            if (groupe != null) groupe.alpha = 0f;
+        }
     }
 
     /// <summary>Un battement plus fort, tout de suite : « ça a compté, il manque l'autre joueur ».</summary>
@@ -176,6 +192,15 @@ public class EcranTitre : MonoBehaviour
         foreach (RectTransform logo in logos)
         {
             if (logo != null) logo.localScale = new Vector3(taille, taille, 1f);
+        }
+
+        // Le fondu d'apparition (l'écran de fin arrive par-dessus la scène).
+        if (debutApparition >= 0f && debutFondu < 0f)
+        {
+            float t = Mathf.Clamp01((Time.unscaledTime - debutApparition) / Mathf.Max(0.01f, reglages.dureeFondu));
+            float alpha = Mathf.SmoothStep(0f, 1f, t);
+            foreach (CanvasGroup groupe in groupes) groupe.alpha = alpha;
+            if (t >= 1f) debutApparition = -1f;
         }
 
         // Le fondu vers la scène.

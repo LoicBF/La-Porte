@@ -71,6 +71,9 @@ public class ConciergeFin : MonoBehaviour
 
     Animator animateur;
 
+    /// <summary>Vrai quand il a glissé la clé dans la fente et qu'il est reparti (l'étape Fin attend ça pour l'écran de fin).</summary>
+    public bool Termine { get; private set; }
+
 
     void Awake()
     {
@@ -130,6 +133,7 @@ public class ConciergeFin : MonoBehaviour
 
         // 4. Repart par la gauche.
         yield return MarcherJusqua(sortie);
+        Termine = true;
         gameObject.SetActive(false);
     }
 

@@ -55,6 +55,10 @@ public class EtapeTimeline : Etape
         {
             Debug.LogWarning($"[{Nom}] Décochez « Play On Awake » sur le PlayableDirector, sinon il joue dès le départ.");
         }
+
+        // Le graphe de la Timeline est construit dès le chargement de la scène. Sinon, Unity le construit au moment
+        // où l'étape commence, et ça fait une petite saccade (≈ 45 ms) juste quand le monstre prend la clé.
+        if (timeline != null && timeline.playableAsset != null && !timeline.playableGraph.IsValid()) timeline.RebuildGraph();
     }
 
     bool attendLeMonstre;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEditor;
@@ -155,7 +156,8 @@ public static class MonstreLaPorte
         AudioSource[] sonsJumpscare = BrancherMarqueurs(monstreJumpscare, new[] { directeur.clipJumpscare }, livraison, sons,
             Espace.LesDeux, "jumpscare", rapport);
         directeur.sonJumpscare = sonsJumpscare.FirstOrDefault();
-        chambre.jouerLesPas = directeur.pasDesMarqueurs;
+        couloir.jouerLesPas = directeur.pasDesMarqueursDeLoic;
+        chambre.jouerLesPas = directeur.pasDesMarqueursDeLoic;
         BrancherCle(directeur, sons, rapport);
         EditorUtility.SetDirty(directeur);
 
@@ -202,6 +204,23 @@ public static class MonstreLaPorte
             return false;
         }
 
+        // Ce qui a été fait à la main dans l'import est GARDÉ :
+        //   - les Animation Events ajoutés (ex. des pas « Pas », comme pour le concierge);
+        //   - les marqueurs de Loïc DÉPLACÉS (ex. les pas de Debut_Piece remis sur ses pieds). Pour le savoir, le menu
+        //     retient dans l'import (userData) les marqueurs qu'il a écrits la dernière fois.
+        // Les marqueurs que personne n'a touchés sont refaits à partir du JSON (ils suivent les livraisons de Loïc).
+        Dictionary<string, AnimationEvent[]> aLaMain = new Dictionary<string, AnimationEvent[]>();
+        Dictionary<string, AnimationEvent[]> marqueursActuels = new Dictionary<string, AnimationEvent[]>();
+        foreach (ModelImporterClipAnimation ancienne in import.clipAnimations)
+        {
+            AnimationEvent[] tous = ancienne.events ?? new AnimationEvent[0];
+            AnimationEvent[] garder = tous.Where(e => e.functionName != nameof(MonstreAnime.Marqueur)).ToArray();
+            if (garder.Length > 0) aLaMain[ancienne.name] = garder;
+            marqueursActuels[ancienne.name] = tous.Where(e => e.functionName == nameof(MonstreAnime.Marqueur)).ToArray();
+        }
+        Dictionary<string, string> ecritsLaDerniereFois = LireSignatures(import.userData);
+        Dictionary<string, string> ecritsCetteFois = new Dictionary<string, string>();
+
         List<ModelImporterClipAnimation> clips = new List<ModelImporterClipAnimation>();
         foreach (ClipJson c in livraison.clips)
         {
@@ -215,17 +234,59 @@ public static class MonstreLaPorte
             prise.name = c.nom;
             prise.loopTime = c.boucle;
             prise.loopPose = false;   // Loïc fait la dernière image pareille à la première
-            prise.events = Evenements(c, rapport);
+            AnimationEvent[] gardes = aLaMain.TryGetValue(c.nom, out AnimationEvent[] trouves) ? trouves : new AnimationEvent[0];
+
+            AnimationEvent[] deLoic = Evenements(c, rapport);
+            AnimationEvent[] marqueursDuClip = deLoic;
+            if (marqueursActuels.TryGetValue(c.nom, out AnimationEvent[] actuels) && actuels.Length > 0)
+            {
+                // Pas encore de trace (1re fois avec ce menu) : on compare avec le JSON.
+                string reference = ecritsLaDerniereFois.TryGetValue(c.nom, out string ecrit) ? ecrit : Signature(deLoic);
+                if (Signature(actuels) != reference)
+                {
+                    marqueursDuClip = actuels;
+                    rapport.Add($"• « {c.nom} » : les marqueurs de Loïc ont été déplacés à la main dans l'import : gardés tels quels ({actuels.Length}). " +
+                                "Pour revenir aux siens : les supprimer dans l'import, puis refaire le menu.");
+                }
+            }
+            ecritsCetteFois[c.nom] = Signature(deLoic);
+
+            prise.events = marqueursDuClip.Concat(gardes).OrderBy(e => e.time).ToArray();
             clips.Add(prise);
         }
+        import.userData = EcrireSignatures(ecritsCetteFois);
         import.clipAnimations = clips.ToArray();
         import.SaveAndReimport();
 
         int boucles = livraison.clips.Count(c => c.boucle);
-        int marqueurs = clips.Sum(c => c.events.Length);
-        rapport.Add($"✔ Import de Monstre.fbx : Generic, {clips.Count} animations ({boucles} en boucle), {marqueurs} marqueurs");
+        int marqueurs = clips.Sum(c => c.events.Count(e => e.functionName == nameof(MonstreAnime.Marqueur)));
+        int ajoutes = clips.Sum(c => c.events.Count(e => e.functionName != nameof(MonstreAnime.Marqueur)));
+        rapport.Add($"✔ Import de Monstre.fbx : Generic, {clips.Count} animations ({boucles} en boucle), {marqueurs} marqueurs" +
+                    (ajoutes > 0 ? $", {ajoutes} événement(s) ajouté(s) à la main gardé(s)" : ""));
         return true;
     }
+
+    // Ce que le menu a écrit la dernière fois (dans le userData de l'import) : « La Porte, marqueurs|clip=signature;clip=signature ».
+    const string EnteteSignatures = "La Porte, marqueurs|";
+
+    static string Signature(IEnumerable<AnimationEvent> marqueurs) =>
+        string.Join(",", marqueurs.OrderBy(e => e.time)
+                                  .Select(e => e.stringParameter + "@" + e.time.ToString("0.0000", CultureInfo.InvariantCulture)));
+
+    static Dictionary<string, string> LireSignatures(string userData)
+    {
+        Dictionary<string, string> signatures = new Dictionary<string, string>();
+        if (string.IsNullOrEmpty(userData) || !userData.StartsWith(EnteteSignatures)) return signatures;
+        foreach (string paire in userData.Substring(EnteteSignatures.Length).Split(';'))
+        {
+            int egal = paire.IndexOf('=');
+            if (egal > 0) signatures[paire.Substring(0, egal)] = paire.Substring(egal + 1);
+        }
+        return signatures;
+    }
+
+    static string EcrireSignatures(Dictionary<string, string> signatures) =>
+        EnteteSignatures + string.Join(";", signatures.Select(p => p.Key + "=" + p.Value));
 
     /// <summary>Les marqueurs de Loïc → Animation Events « Marqueur » (temps entre 0 et 1 dans l'animation).</summary>
     static AnimationEvent[] Evenements(ClipJson c, List<string> rapport)
@@ -290,7 +351,9 @@ public static class MonstreLaPorte
                 materiau.mainTexture = null;
                 if (materiau.HasProperty("_MainColor")) materiau.SetColor("_MainColor", new Color(0.42f, 0.39f, 0.36f));
             }
-            rapport.Add($"• Pas encore de texture ({CheminTexture}) : le monstre est gris. Quand Loïc la livre, la mettre là et refaire le menu.");
+            rapport.Add(materiau.mainTexture != null
+                ? $"• {CheminMateriau} garde sa texture « {materiau.mainTexture.name} » (pas de {CheminTexture})"
+                : $"• Pas encore de texture ({CheminTexture}) : le monstre est gris. Quand Loïc la livre, la mettre là et refaire le menu.");
         }
         EditorUtility.SetDirty(materiau);
         return materiau;

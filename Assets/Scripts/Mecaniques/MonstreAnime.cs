@@ -12,6 +12,8 @@ using UnityEngine;
 ///       son_pas      → un pas (SonsDePas, si « Jouer Les Pas » est coché)
 ///       son_xxx      → le son branché pour ce marqueur dans « Sons » (ex. son_jumpscare → jumpscare.wav)
 ///       evt_lumiere  → les lumières clignotent un instant
+///   - Les pas : des Animation Events « Pas » placés à la main dans l'import de Monstre.fbx (comme pour le concierge).
+///     Ils appellent SonsDePas.Pas() (sur ce même objet) : un pas dans la pièce de ce monstre.
 ///
 /// C'est MonstreDirecteur qui décide quoi jouer et quand.
 /// </summary>
@@ -31,7 +33,8 @@ public class MonstreAnime : MonoBehaviour
     [Header("Sons")]
     [Tooltip("Les pas (marqueurs son_pas).")]
     public SonsDePas pas;
-    [Tooltip("Décoché : les marqueurs son_pas ne font pas de bruit (ex. le son d'intro contient déjà les pas).")]
+    [Tooltip("Les marqueurs son_pas de Loïc font un pas. Réglé au Play par MonstreDirecteur → « Pas Des Marqueurs De Loic ».\n" +
+             "Les Animation Events « Pas » ajoutés à la main jouent toujours.")]
     public bool jouerLesPas = true;
     [Tooltip("Les autres marqueurs son_xxx et le son qu'ils jouent.")]
     public SonDeMarqueur[] sons = new SonDeMarqueur[0];

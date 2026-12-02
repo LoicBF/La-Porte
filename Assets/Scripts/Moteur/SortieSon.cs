@@ -27,6 +27,9 @@ public class SortieSon : MonoBehaviour
     [Tooltip("Le volume de CE son (1 = tel que Gabriel l'a mixé). Le volume de chaque pièce se règle sur « Sons → ReglagesSons ».")]
     [Range(0f, 1f)] public float volume = 1f;
 
+    /// <summary>Pour les fondus (ex. AmbianceContinue) : multiplie le volume sans toucher au réglage « Volume ». Pas sauvé.</summary>
+    [System.NonSerialized] public float fondu = 1f;
+
     AudioSource source;
 
 
@@ -46,7 +49,7 @@ public class SortieSon : MonoBehaviour
     {
         source.spatialBlend = 0f;   // 2D : seulement la gauche / droite compte
         source.panStereo = ReglagesSons.Pan(espace);
-        source.volume = volume * ReglagesSons.Volume(espace);
+        source.volume = volume * fondu * ReglagesSons.Volume(espace);
     }
 
 
