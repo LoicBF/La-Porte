@@ -106,7 +106,8 @@ public class HorlogeCompteARebours : MonoBehaviour
 
     void Afficher(bool tout)
     {
-        float reste = MonstreDirecteur.SecondesRestantes;
+        // Pas de limite de temps (générale) : l'horloge est un CHRONOMÈTRE qui monte depuis le début de l'expérience.
+        float reste = MonstreDirecteur.SansLimite ? MonstreDirecteur.SecondesEcoulees : MonstreDirecteur.SecondesRestantes;
         bool deuxPoints;
         int code;
         if (reste < 0f)

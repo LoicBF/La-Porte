@@ -66,11 +66,11 @@ public class ReglagesJeu : MonoBehaviour
              "   Bleu #3373D9 = {51, 115, 217} dans Unity → {204, 140, 38} dans l'Arduino (255 − 51, 255 − 115, 255 − 217).\n" +
              "Changer une couleur = la changer ICI et dans l'Arduino (même place, valeurs inversées).\n" +
              "VIDE = on garde « Couleurs Lampe » telles quelles.")]
-    public string[] couleursHex = { "#3373D9", "#E64040", "#40BF73", "#F2BF33", "#A659D9" };
+    public string[] couleursHex = { "#3373D9", "#E64040", "#40BF73" };   // seulement bleu, rouge, vert (comme l'Arduino)
 
     [Tooltip("Le nom de chaque couleur de « Couleurs Hex » (même place). Affiché dans le panneau opérateur.\n" +
              "« Mauve » est la couleur que garde la lampe après l'énigme (« 1 - Couleurs » → Couleur Apres Reussite).")]
-    public string[] nomsCouleursHex = { "Bleu", "Rouge", "Vert", "Jaune", "Mauve" };
+    public string[] nomsCouleursHex = { "Bleu", "Rouge", "Vert" };
 
     [Tooltip("La bonne combinaison : le numéro de chaque couleur dans la liste ci-dessus (0 = la première).\n" +
              "C'est aussi l'ordre affiché sur les lumières du corridor.\n" +
@@ -143,15 +143,17 @@ public class ReglagesJeu : MonoBehaviour
     /// <summary>
     /// Tire au hasard la combinaison de couleurs (autant que dans « ordreCouleurs », toutes différentes).
     /// Appelé à chaque chargement de la scène, comme les têtes : recommencer = nouvelle combinaison.
-    /// Il reste toujours au moins une couleur hors de la combinaison : c'est la couleur de départ de la lampe.
+    /// Avec 3 couleurs et une combinaison de 3 : les 3 couleurs, dans un ordre au hasard.
     /// </summary>
     public void ChoisirCouleurs()
     {
-        int nombre = Mathf.Min(ordreCouleurs.Length, couleursLampe.Length - 1);
+        // Avec seulement 3 couleurs (bleu, rouge, vert) et une combinaison de 3, la combinaison utilise les 3 couleurs,
+        // dans un ordre au hasard. (La lampe suit la LED de l'Arduino : pas besoin d'une couleur de départ en plus.)
+        int nombre = Mathf.Min(ordreCouleurs.Length, couleursLampe.Length);
         if (nombre < ordreCouleurs.Length)
         {
-            Debug.LogError($"[Couleurs] Il faut au moins {ordreCouleurs.Length + 1} couleurs dans ReglagesJeu → Couleurs Lampe " +
-                           $"({ordreCouleurs.Length} pour la combinaison + 1 pour le départ de la lampe).");
+            Debug.LogError($"[Couleurs] Il faut au moins {ordreCouleurs.Length} couleurs dans ReglagesJeu → Couleurs Lampe " +
+                           $"(une par lumière de la combinaison).");
         }
 
         int[] melange = Melanger(couleursLampe.Length);

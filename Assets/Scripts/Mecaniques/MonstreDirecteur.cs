@@ -77,6 +77,12 @@ public class MonstreDirecteur : MonoBehaviour
              "Ne touche pas aux Animation Events « Pas » ajoutés à la main dans l'import (comme le concierge) : eux jouent toujours.")]
     public bool pasDesMarqueursDeLoic = true;
 
+    [Header("Limite de temps")]
+    [Tooltip("DÉCOCHÉ (générale) : PAS de limite de temps. Le monstre fait ses avancées puis reste là, sans jumpscare;\n" +
+             "l'horloge de la chambre MONTE (chronomètre) et le temps pour réussir s'affiche dans le panneau et la Console.\n" +
+             "COCHÉ : la limite habituelle (une avancée après la dernière = temps fini → jumpscare).")]
+    public bool tempsLimite = false;
+
     [Header("2. Avancées")]
     [Tooltip("Secondes entre deux avancées. Le temps est fini une avancée après la dernière (4 × 30 s = 2 minutes).")]
     public float secondesParAvancee = 30f;
@@ -157,12 +163,23 @@ public class MonstreDirecteur : MonoBehaviour
     static float secondesAvantLaSuivanteSauvees;
     static bool clePriseSauvee;
 
+    // Le chronomètre de la partie (Time.time ne repart pas à zéro quand la scène est rechargée).
+    static float departChrono = -1f;     // fin de l'écran titre (début de l'expérience); -1 = pas commencé
+    static float tempsReussite = -1f;    // secondes entre le début et le bon code; -1 = pas encore réussi
+
 
     // ======================= Appelé par le reste du jeu =======================
 
     /// <summary>EtapeFin : le bon code est entré. Noir, le monstre disparaît, la lumière revient. (Rien si le monstre n'est jamais venu.)</summary>
     public static IEnumerator Victoire()
     {
+        // Le chronomètre s'arrête au bon code (même si le monstre n'est jamais venu).
+        if (departChrono >= 0f && tempsReussite < 0f)
+        {
+            tempsReussite = Time.time - departChrono;
+            Debug.Log($"[Monstre] NIVEAU RÉUSSI en {Chrono(tempsReussite)} (du début de l'expérience au bon code).");
+        }
+
         if (Instance == null || !Instance.montre) yield break;
         if (Instance.phase == Phase.Jumpscare || Instance.phase == Phase.Fini) yield break;
         yield return Instance.FaireVictoire();
@@ -216,8 +233,20 @@ public class MonstreDirecteur : MonoBehaviour
         }
     }
 
+    /// <summary>true = pas de limite de temps (« Temps Limite » décoché) : l'horloge de la chambre est un chronomètre.</summary>
+    public static bool SansLimite => Instance != null && !Instance.tempsLimite;
+
+    /// <summary>Le chronomètre : secondes depuis le début de l'expérience (figé au bon code). 0 avant le début.</summary>
+    public static float SecondesEcoulees =>
+        tempsReussite >= 0f ? tempsReussite : departChrono >= 0f ? Time.time - departChrono : 0f;
+
+    /// <summary>« 3:07 ».</summary>
+    static string Chrono(float secondes) => $"{Mathf.FloorToInt(secondes / 60f)}:{Mathf.FloorToInt(secondes % 60f):00}";
+
     /// <summary>Vrai pendant que le temps file (ses avancées) : les deux points de l'horloge clignotent.</summary>
     public static bool CompteARebours => Instance != null && Instance.phase == Phase.Avancees;
+
+    static string TexteReussite() => tempsReussite >= 0f ? $"   <b>NIVEAU RÉUSSI EN {Chrono(tempsReussite)}</b>" : "";
 
     /// <summary>Une ligne pour le panneau opérateur.</summary>
     public static string InfoOperateur()
@@ -238,14 +267,17 @@ public class MonstreDirecteur : MonoBehaviour
                 string cle = m.clePrise ? "il a pris la clé"
                     : m.priseDeLaCle != null ? "il prend la clé!"
                     : "la clé est sur la table (il vient la prendre après les couleurs, avant les indices)";
-                return $"<b>Monstre</b> : avancée {m.avancee} sur {m.avancees.Length} · temps restant {Mathf.FloorToInt(reste / 60f)}:{Mathf.FloorToInt(reste % 60f):00}" +
-                       $" · {cle}\n   (Ctrl+M avancer · Ctrl+J temps fini)";
+                string temps = m.tempsLimite
+                    ? $"temps restant {Chrono(reste)}"
+                    : $"<b>CHRONO {Chrono(SecondesEcoulees)}</b> (pas de limite)";
+                return $"<b>Monstre</b> : avancée {m.avancee} sur {m.avancees.Length} · {temps}" +
+                       $" · {cle}\n   (Ctrl+M avancer · Ctrl+J jumpscare)";
             case Phase.Victoire:
-                return "<b>Monstre</b> : victoire! Il disparaît dans le noir.";
+                return "<b>Monstre</b> : victoire! Il disparaît dans le noir." + TexteReussite();
             case Phase.Jumpscare:
                 return "<b>Monstre</b> : temps fini. Coupure de courant, jumpscare dans le noir, puis on recommence.";
             default:
-                return m.montre ? "<b>Monstre</b> : parti." : "<b>Monstre</b> : pas dans cette partie (on a sauté directement à la fin).";
+                return (m.montre ? "<b>Monstre</b> : parti." : "<b>Monstre</b> : pas dans cette partie (on a sauté directement à la fin).") + TexteReussite();
         }
     }
 
@@ -353,11 +385,21 @@ public class MonstreDirecteur : MonoBehaviour
         }
         bool depuisLEcranTitre = jeu.IndexActuel == 0;
         bool reprise = !depuisLEcranTitre && progresSauve;
-        if (depuisLEcranTitre) progresSauve = false;   // nouvelle partie : on oublie l'ancienne
+        if (depuisLEcranTitre)
+        {
+            progresSauve = false;   // nouvelle partie : on oublie l'ancienne
+            departChrono = -1f;     // et son chronomètre
+            tempsReussite = -1f;
+        }
         if (reprise && clePriseSauvee) CleDejaPrise();   // il l'avait déjà prise : elle n'est plus sur la table
 
         // 2. On attend que la scène soit visible : écran titre passé, fondu fini, objets réveillés.
         while (!SceneVisible()) yield return null;
+        if (departChrono < 0f)
+        {
+            departChrono = Time.time;   // le chronomètre part (début de l'expérience, ou première étape choisie par l'opérateur)
+            Debug.Log("[Monstre] Chronomètre parti.");
+        }
         if (ConciergeFin.EtapeFinEnCours())
         {
             phase = Phase.Fini;   // on a sauté directement à la fin : pas de monstre
@@ -432,6 +474,14 @@ public class MonstreDirecteur : MonoBehaviour
             while (Time.time < heureProchaine) yield return null;
         }
         avancee = avancees.Length;
+
+        // Pas de limite de temps : il reste là (dernière avancée), le chronomètre continue jusqu'au bon code.
+        if (!tempsLimite)
+        {
+            Debug.Log("[Monstre] Dernière avancée : pas de limite de temps, il reste là jusqu'au bon code.");
+            heureProchaine = float.PositiveInfinity;
+            yield break;
+        }
 
         // Le temps est fini (pas de bon code à temps).
         yield return TempsFini(false);

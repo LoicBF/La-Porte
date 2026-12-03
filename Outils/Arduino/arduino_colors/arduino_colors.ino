@@ -26,12 +26,13 @@ int currentIndex = 0;                 // color currently shown (or last shown)
 int lightOn = 0;
 unsigned long lastSwitchTime = 0;     // when the light switch last changed
 
-RGB colors[5] = {
-  {204, 156, 38},
-  {25, 191, 191},
-  {191, 64, 140},
-  {13, 64, 204},
-  {89, 166, 38}
+// Seulement 3 couleurs : bleu, rouge, vert (dans le MEME ORDRE que ReglagesJeu -> Couleurs Hex dans Unity).
+// La LED est a anode commune : valeurs inversees (255 - la couleur de Unity).
+const int NB_COULEURS = 3;
+RGB colors[NB_COULEURS] = {
+  {204, 156, 38},    // 0 Bleu  (Unity #3373D9)
+  {25, 191, 191},    // 1 Rouge (Unity #E64040)
+  {191, 64, 140}     // 2 Vert  (Unity #40BF73)
 };
 
 byte rowPins[ROWS] = {6, 5, 4, 3};
@@ -302,6 +303,6 @@ void eteindreLED() {
 
 // Go to the next color (wraps around after the last one)
 void ChangeLED() {
-  currentIndex = (currentIndex + 1) % 5;
+  currentIndex = (currentIndex + 1) % NB_COULEURS;
   showColor(currentIndex);
 }
