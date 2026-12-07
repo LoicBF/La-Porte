@@ -6,7 +6,8 @@ using UnityEngine;
 ///
 ///  - Interrupteur : allume / ferme la lampe, en fondu (pas d'un coup).
 ///  - Heurtoir : fait défiler les couleurs en boucle — seulement si la lampe est allumée.
-///    Au départ, la lampe est sur une couleur qui ne fait pas partie de la solution.
+///    Au départ, la lampe est sur la couleur de la LED de l'Arduino (sinon : la 1re couleur hors de la solution,
+///    ou la 1re couleur tout court quand la solution les utilise toutes, comme avec 3 couleurs).
 ///  - La sonnette (sélection d'une couleur) est gérée par l'étape EtapeEnigmeCouleurs.
 ///  - L'ampoule (le matériau émissif) suit la lumière : éteinte avec elle, et de la même couleur.
 ///  - Animation « on peut interagir avec moi » (Lamp_interact) : la lampe tremble.
@@ -156,6 +157,7 @@ public class LampeSurPied : MonoBehaviour
     /// <summary>
     /// La première couleur qui ne fait PAS partie de la solution :
     /// le visiteur ne peut pas réussir le 1er choix par hasard en sonnant tout de suite.
+    /// Avec 3 couleurs (la solution les utilise toutes) : la première de la liste.
     /// </summary>
     int CouleurDeDepart()
     {

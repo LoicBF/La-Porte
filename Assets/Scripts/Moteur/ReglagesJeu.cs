@@ -49,14 +49,13 @@ public class ReglagesJeu : MonoBehaviour
     public static ReglagesJeu Instance { get; private set; }
 
     [Header("Énigme des couleurs (Partie A)")]
-    [Tooltip("Les couleurs que le heurtoir fait défiler sur la lampe sur pied, dans l'ordre.")]
+    [Tooltip("Les couleurs que le heurtoir fait défiler sur la lampe sur pied, dans l'ordre.\n" +
+             "Remplacées au lancement par « Couleurs Hex » (plus bas) si cette liste-là n'est pas vide.")]
     public CouleurNommee[] couleursLampe =
     {
         new CouleurNommee("Bleu",  new Color(0.20f, 0.45f, 0.85f)),
         new CouleurNommee("Rouge", new Color(0.90f, 0.25f, 0.25f)),
         new CouleurNommee("Vert",  new Color(0.25f, 0.75f, 0.45f)),
-        new CouleurNommee("Jaune", new Color(0.95f, 0.75f, 0.20f)),
-        new CouleurNommee("Mauve", new Color(0.65f, 0.35f, 0.85f)),
     };
 
     [Tooltip("LES COULEURS DE LA LED DE L'ARDUINO, en hexadécimal, DANS LE MÊME ORDRE que « colors[] » dans le code Arduino\n" +
@@ -65,17 +64,18 @@ public class ReglagesJeu : MonoBehaviour
              "ATTENTION : la LED est à ANODE COMMUNE, l'Arduino écrit donc l'INVERSE de chaque couleur (255 − la valeur) :\n" +
              "   Bleu #3373D9 = {51, 115, 217} dans Unity → {204, 140, 38} dans l'Arduino (255 − 51, 255 − 115, 255 − 217).\n" +
              "Changer une couleur = la changer ICI et dans l'Arduino (même place, valeurs inversées).\n" +
+             "AUTANT de couleurs ici que dans l'Arduino (3 : Bleu, Rouge, Vert), sinon la lampe et la LED ne suivent plus.\n" +
              "VIDE = on garde « Couleurs Lampe » telles quelles.")]
-    public string[] couleursHex = { "#3373D9", "#E64040", "#40BF73", "#F2BF33", "#A659D9" };
+    public string[] couleursHex = { "#3373D9", "#E64040", "#40BF73" };
 
-    [Tooltip("Le nom de chaque couleur de « Couleurs Hex » (même place). Affiché dans le panneau opérateur.\n" +
-             "« Mauve » est la couleur que garde la lampe après l'énigme (« 1 - Couleurs » → Couleur Apres Reussite).")]
-    public string[] nomsCouleursHex = { "Bleu", "Rouge", "Vert", "Jaune", "Mauve" };
+    [Tooltip("Le nom de chaque couleur de « Couleurs Hex » (même place). Affiché dans le panneau opérateur.")]
+    public string[] nomsCouleursHex = { "Bleu", "Rouge", "Vert" };
 
     [Tooltip("La bonne combinaison : le numéro de chaque couleur dans la liste ci-dessus (0 = la première).\n" +
              "C'est aussi l'ordre affiché sur les lumières du corridor.\n" +
              "Avec « Couleurs Au Hasard » coché, seul le NOMBRE de couleurs compte ici (une par lumière du code) :\n" +
-             "les couleurs elles-mêmes sont tirées au hasard à chaque partie.")]
+             "les couleurs elles-mêmes sont tirées au hasard à chaque partie (toutes différentes; avec 3 couleurs\n" +
+             "et 3 lumières, ce sont les 3 couleurs dans un ordre au hasard).")]
     public int[] ordreCouleurs = { 0, 2, 1 };   // Bleu → Vert → Rouge (si pas au hasard)
 
     [Tooltip("Coché : à chaque partie, la combinaison est tirée au hasard (des couleurs toutes différentes),\n" +
@@ -143,15 +143,15 @@ public class ReglagesJeu : MonoBehaviour
     /// <summary>
     /// Tire au hasard la combinaison de couleurs (autant que dans « ordreCouleurs », toutes différentes).
     /// Appelé à chaque chargement de la scène, comme les têtes : recommencer = nouvelle combinaison.
-    /// Il reste toujours au moins une couleur hors de la combinaison : c'est la couleur de départ de la lampe.
+    /// La combinaison peut utiliser TOUTES les couleurs (3 couleurs, 3 lumières : un ordre au hasard des 3).
     /// </summary>
     public void ChoisirCouleurs()
     {
-        int nombre = Mathf.Min(ordreCouleurs.Length, couleursLampe.Length - 1);
+        int nombre = Mathf.Min(ordreCouleurs.Length, couleursLampe.Length);
         if (nombre < ordreCouleurs.Length)
         {
-            Debug.LogError($"[Couleurs] Il faut au moins {ordreCouleurs.Length + 1} couleurs dans ReglagesJeu → Couleurs Lampe " +
-                           $"({ordreCouleurs.Length} pour la combinaison + 1 pour le départ de la lampe).");
+            Debug.LogError($"[Couleurs] Il faut au moins {ordreCouleurs.Length} couleurs dans ReglagesJeu → Couleurs Lampe " +
+                           $"(une par lumière du code; il y en a {couleursLampe.Length}).");
         }
 
         int[] melange = Melanger(couleursLampe.Length);

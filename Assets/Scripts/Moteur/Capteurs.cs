@@ -55,7 +55,7 @@ public class Capteurs : MonoBehaviour
     [Tooltip("TouchDesigner vérifie le code et envoie EN CONTINU : 0 = rien, 1 = bon code, -1 = mauvais code.\n" +
              "Un essai compte quand la valeur CHANGE (0 → 1 ou 0 → -1). Revenir à 0 entre deux essais.")]
     public string adresseNumpad = "/code";
-    [Tooltip("La couleur que la LED de l'Arduino affiche (son « currentIndex », 0 à 4 = la place dans ReglagesJeu → Couleurs Hex).\n" +
+    [Tooltip("La couleur que la LED de l'Arduino affiche (son « currentIndex », 0 à 2 = la place dans ReglagesJeu → Couleurs Hex).\n" +
              "Dès qu'elle arrive, la lampe de Unity affiche TOUJOURS cette couleur (c'est l'Arduino qui décide).\n" +
              "Sans ce message : la lampe change de couleur toute seule à chaque coup de heurtoir, comme avant.")]
     public string adresseCouleurLampe = "/couleur";
@@ -205,7 +205,7 @@ public class Capteurs : MonoBehaviour
         recepteur.Bind(adresseInterrupteur, message => ChangerInterrupteur(LireNombre(message) >= 0.5f));
         recepteur.Bind(adresseNumpad, message => RecevoirCodeNumpad(LireNombre(message)));
         if (!string.IsNullOrEmpty(adresseCouleurLampe))
-            recepteur.Bind(adresseCouleurLampe, message => CouleurArduino = Mathf.RoundToInt(LireNombre(message)));
+            recepteur.Bind(adresseCouleurLampe, message => RecevoirCouleurArduino(Mathf.RoundToInt(LireNombre(message))));
 
         recepteur.Bind(adresseSonnette, message =>
         {
@@ -500,6 +500,25 @@ public class Capteurs : MonoBehaviour
         if (etat == 1) EntrerCodeNumpad(true);
         else if (etat == -1) EntrerCodeNumpad(false);
         // retour à 0 : rien à faire, le numpad est prêt pour le prochain essai
+    }
+
+    static int couleurHorsListeSignalee = -1;   // pour n'écrire l'erreur qu'une fois par couleur
+
+    /// <summary>
+    /// /couleur (la LED de l'Arduino). Si l'Arduino a plus de couleurs que Unity (ex. l'Arduino encore à 5 couleurs,
+    /// Unity à 3), la lampe ne peut plus le suivre : on le dit clairement dans la Console.
+    /// </summary>
+    static void RecevoirCouleurArduino(int index)
+    {
+        CouleurArduino = index;
+
+        ReglagesJeu reglages = ReglagesJeu.Instance;
+        if (reglages == null || index < reglages.couleursLampe.Length || index == couleurHorsListeSignalee) return;
+
+        couleurHorsListeSignalee = index;
+        Debug.LogError($"[Capteurs] L'Arduino envoie la couleur {index} (/couleur), mais Unity n'a que {reglages.couleursLampe.Length} couleurs " +
+                       "(ReglagesJeu → Couleurs Hex) : la lampe ne suit plus la LED. Le code de l'Arduino doit avoir les mêmes couleurs, " +
+                       "dans le même ordre (colors[] dans arduino_colors.ino).");
     }
 
     static void NoterContact()

@@ -4536,7 +4536,7 @@ MonoBehaviour:
   - {fileID: 2111478328}
   couleurBlanche: {r: 1, g: 0.97, b: 0.89, a: 1}
   saturationCouleurs: 1
-  couleursAPleineLuminosite: 0
+  couleursAPleineLuminosite: 1
   intensiteMax: 0.85
   intensiteToutAllume: 1
   largeurDegrade: 0.5
@@ -7058,12 +7058,8 @@ MonoBehaviour:
     couleur: {r: 0.9, g: 0.25, b: 0.25, a: 1}
   - nom: Vert
     couleur: {r: 0.25, g: 0.75, b: 0.45, a: 1}
-  - nom: Jaune
-    couleur: {r: 0.95, g: 0.75, b: 0.2, a: 1}
-  - nom: Mauve
-    couleur: {r: 0.65, g: 0.35, b: 0.85, a: 1}
   ordreCouleurs: 000000000200000001000000
-  couleursAuHasard: 0
+  couleursAuHasard: 1
   tetes:
   - description: Moustachu
     numero: 47
@@ -14721,7 +14717,7 @@ MonoBehaviour:
   lampe: {fileID: 1904239258}
   indiceActif: 1
   secondesAvantIndice: 6
-  couleurApresReussite: Mauve
+  couleurApresReussite: 
   sonBonneCouleur: {fileID: 269610404}
   sonMauvaiseCouleur: {fileID: 315355866}
   sonMauvaiseCombinaison: {fileID: 2055793300}

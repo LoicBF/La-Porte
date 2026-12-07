@@ -10,6 +10,9 @@ using UnityEngine;
 ///    et seule une zone est éclairée, qui suit la poignée :
 ///      poignée au repos : la lumière la plus proche de la caméra du corridor;
 ///      poignée tournée (vers le haut OU vers le bas) : la zone avance vers le fond du corridor.
+///    Les lumières qui ne font pas partie du code (ex. « light middle », la plus proche de la caméra) restent ÉTEINTES
+///    (« Eteindre Hors Code ») : leur blanc passait pour une couleur de la combinaison. Les lumières du code ont
+///    plus de portée et d'intensité dans ce mode (« Portee Couleurs », « Intensite Couleurs »).
 ///    Aperçu : au moment où on allume l'interrupteur, les couleurs restent allumées un moment au fond,
 ///    scintillent, puis s'éteignent. Le locataire voit qu'il y a des couleurs à découvrir avec la poignée.
 ///  - À partir de l'étape des têtes (ToutAllumer) : l'énigme des couleurs est finie,
@@ -43,6 +46,20 @@ public class LumieresCorridor : MonoBehaviour
 
     [Tooltip("Coché : chaque couleur du code est mise à sa luminosité maximum (même éclat pour toutes, aucune plus sombre).")]
     public bool couleursAPleineLuminosite = false;
+
+    [Header("Mode couleurs (pendant l'énigme)")]
+    [Tooltip("Coché : en mode couleurs, les lumières qui ne font PAS partie du code (ex. « light middle », la plus proche\n" +
+             "de la caméra) sont ÉTEINTES, plafonnier compris. Sinon elles restent blanches, et les joueurs prenaient ce blanc\n" +
+             "pour une couleur de la combinaison. Elles se rallument en blanc en mode lumières et à l'étape des têtes.")]
+    public bool eteindreHorsCode = true;
+
+    [Tooltip("La portée (Range) des lumières du code en mode couleurs : plus grand = la couleur couvre plus de mur.\n" +
+             "En mode lumières et à l'étape des têtes, elles reprennent la portée de leur Light (5). 0 = ne pas changer la portée.")]
+    public float porteeCouleurs = 7.5f;
+
+    [Tooltip("Multiplie l'intensité des lumières du code en mode couleurs : plus haut = couleurs plus claires.\n" +
+             "1 = comme les lumières blanches (« Intensite Max »).")]
+    public float intensiteCouleurs = 1.5f;
 
     [Header("Zone éclairée qui suit la poignée")]
     public float intensiteMax = 1f;
@@ -99,6 +116,7 @@ public class LumieresCorridor : MonoBehaviour
     float position;        // position actuelle de la zone éclairée, en « numéro de lumière » (0 = la plus proche de la caméra)
     float debutApercu = -100f;   // Time.time où l'interrupteur a été allumé (début de l'aperçu des couleurs)
     bool[] estCouleur;           // pour chaque lumière (après le tri) : est-ce une lumière du code?
+    float[] porteesNormales;     // la portée (Range) de chaque Light dans la scène, reprise hors du mode couleurs
     float suitLaPoignee;   // 0 = tout le corridor allumé (interrupteur fermé), 1 = seulement la zone de la poignée
     float[] debutScintillement;   // Time.time du début du scintillement de chaque lumière
     float dernierAnglePoignee;
@@ -138,7 +156,12 @@ public class LumieresCorridor : MonoBehaviour
         for (int i = 0; i < debutScintillement.Length; i++) debutScintillement[i] = -100f;
 
         estCouleur = new bool[lumieres.Length];
-        for (int i = 0; i < lumieres.Length; i++) estCouleur[i] = System.Array.IndexOf(lumieresDuCode, lumieres[i]) >= 0;
+        porteesNormales = new float[lumieres.Length];
+        for (int i = 0; i < lumieres.Length; i++)
+        {
+            estCouleur[i] = System.Array.IndexOf(lumieresDuCode, lumieres[i]) >= 0;
+            porteesNormales[i] = lumieres[i].range;
+        }
 
         MettreAJourCouleurs(instantane: true);   // au départ : directement les bonnes couleurs
     }
@@ -178,13 +201,22 @@ public class LumieresCorridor : MonoBehaviour
             float force = Mathf.Clamp01(1f - distance / largeurDegrade);
             force = Mathf.SmoothStep(0f, 1f, force);   // bords plus doux
 
-            // Interrupteur fermé : toutes à fond (sauf celles qui scintillent). Allumé : seulement la zone de la poignée.
-            float intensite = Mathf.Lerp(Scintillement(i), force, suitLaPoignee);
+            bool duCode = estCouleur != null && i < estCouleur.Length && estCouleur[i];
+
+            // Interrupteur fermé : toutes à fond (sauf celles qui scintillent). Allumé : seulement la zone de la poignée,
+            // et jamais une lumière hors du code (son blanc passait pour une couleur).
+            float zone = duCode || !eteindreHorsCode ? force : 0f;
+            float intensite = Mathf.Lerp(Scintillement(i), zone, suitLaPoignee);
 
             // Juste après avoir allumé l'interrupteur : les couleurs restent un moment (aperçu).
-            if (estCouleur != null && i < estCouleur.Length && estCouleur[i]) intensite = Mathf.Max(intensite, apercu);
+            if (duCode) intensite = Mathf.Max(intensite, apercu);
 
-            lumieres[i].intensity = intensite * intensiteActuelle;
+            // Mode couleurs : les lumières du code éclairent plus fort et plus loin (suit la bascule de l'interrupteur).
+            float renfort = duCode ? Mathf.Lerp(1f, intensiteCouleurs, suitLaPoignee) : 1f;
+            lumieres[i].intensity = intensite * intensiteActuelle * renfort;
+
+            if (duCode && porteeCouleurs > 0f && porteesNormales != null && i < porteesNormales.Length)
+                lumieres[i].range = Mathf.Lerp(porteesNormales[i], porteeCouleurs, suitLaPoignee);
         }
     }
 
