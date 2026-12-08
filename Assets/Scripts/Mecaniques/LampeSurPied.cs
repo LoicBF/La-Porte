@@ -11,9 +11,8 @@ using UnityEngine;
 ///  - La sonnette (sélection d'une couleur) est gérée par l'étape EtapeEnigmeCouleurs.
 ///  - L'ampoule (le matériau émissif) suit la lumière : éteinte avec elle, et de la même couleur.
 ///  - Animation « on peut interagir avec moi » (Lamp_interact) : la lampe tremble.
-///    Elle joue à chaque coup de heurtoir, allumée OU éteinte (je cogne → la lampe réagit),
-///    et l'étape de l'énigme la déclenche aussi quand personne n'a cogné depuis un moment.
-///    Lampe allumée (ou indice) : seul le MOUVEMENT de l'animation est gardé.
+///    Elle joue seulement à chaque coup de heurtoir, allumée OU éteinte (je cogne → la lampe réagit).
+///    Lampe allumée : seul le MOUVEMENT de l'animation est gardé.
 ///    Lampe ÉTEINTE + coup de heurtoir : elle tremble ET sa lumière scintille (suivant l'animation),
 ///    puis elle redevient éteinte. Ça montre au visiteur qu'il peut interagir avec elle.
 ///

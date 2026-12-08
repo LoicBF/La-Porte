@@ -102,6 +102,14 @@ public class TetesQuiTombent : MonoBehaviour
 
     readonly List<TeteCreee> tetes = new List<TeteCreee>();
     bool creees;
+    bool enTrainDeLacher;   // les têtes tombent encore une après l'autre
+
+    /// <summary>
+    /// Vrai tant que les têtes ne sont pas toutes tombées (elles partent une après l'autre).
+    /// Ne tient PAS compte du balancement au bout de la corde, qui peut durer longtemps.
+    /// Ex. : l'étape des indices attend que ce soit faux pour rendre les lumières à l'interrupteur.
+    /// </summary>
+    public bool EnTrainDeTomber => enTrainDeLacher;
 
 
     void OnEnable()  { Capteurs.Heurtoir += Pousser; }
@@ -128,6 +136,7 @@ public class TetesQuiTombent : MonoBehaviour
     {
         Creer();
         StopAllCoroutines();
+        enTrainDeLacher = true;
         StartCoroutine(LacherUneAUne());
         StartCoroutine(JouerSonDeLaVent());
     }
@@ -140,6 +149,7 @@ public class TetesQuiTombent : MonoBehaviour
     {
         Creer();
         StopAllCoroutines();
+        enTrainDeLacher = false;
 
         foreach (TeteCreee tete in tetes)
         {
@@ -233,6 +243,7 @@ public class TetesQuiTombent : MonoBehaviour
 
             yield return new WaitForSeconds(delaiEntreLesTetes);
         }
+        enTrainDeLacher = false;
     }
 
     /// <summary>

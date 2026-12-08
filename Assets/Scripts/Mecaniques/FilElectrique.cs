@@ -11,6 +11,8 @@ using UnityEngine;
 ///  - Le dernier point est un enfant de la lampe : quand la lampe tremble (heurtoir), le bout du fil suit.
 ///
 /// Créé par le menu « La Porte → Brancher le fil de la lampe ».
+/// Sert aussi de fil à la GUIRLANDE (script Guirlande sur le même objet, qui y accroche ses ampoules) :
+/// voir PositionLeLong() et l'événement Reconstruit.
 /// Le maillage est refait par ce script (il n'est pas sauvegardé dans la scène) : rien à modéliser.
 /// Décocher ce script = le fil disparaît.
 /// </summary>
@@ -110,12 +112,14 @@ public class FilElectrique : MonoBehaviour
         uvs.Clear();
         triangles.Clear();
 
+        centres.Clear();
         if (PointsDeControle())
         {
             Courbe();
             Tube();
             if (fiche) Fiche();
         }
+        MesurerLongueur();
 
         maillage.Clear();
         maillage.SetVertices(sommets);
@@ -123,6 +127,8 @@ public class FilElectrique : MonoBehaviour
         maillage.SetUVs(0, uvs);
         maillage.SetTriangles(triangles, 0);
         maillage.RecalculateBounds();
+
+        Reconstruit?.Invoke();
     }
 
 
@@ -347,6 +353,49 @@ public class FilElectrique : MonoBehaviour
     }
 
     Vector3 Local(Vector3 monde) => transform.InverseTransformPoint(monde);
+
+
+    // ---------- Pour les objets accrochés au fil (ex. : les ampoules de la guirlande) ----------
+
+    /// <summary>Appelé chaque fois que le tube est refait (un point a bougé, un réglage a changé).</summary>
+    public event System.Action Reconstruit;
+
+    /// <summary>La longueur du fil (mètres), le long de la courbe. 0 tant qu'il n'est pas construit.</summary>
+    public float Longueur { get; private set; }
+
+    /// <summary>
+    /// Un point SUR le fil (dans le monde), à cette fraction de sa longueur (0 = premier point, 1 = dernier),
+    /// et la direction du fil à cet endroit. Faux si le fil n'a pas encore de courbe.
+    /// </summary>
+    public bool PositionLeLong(float fraction, out Vector3 position, out Vector3 tangente)
+    {
+        position = transform.position;
+        tangente = transform.forward;
+        if (centres.Count < 2) return false;
+
+        float cible = Mathf.Clamp01(fraction) * Longueur;
+        float parcouru = 0f;
+        for (int k = 1; k < centres.Count; k++)
+        {
+            float morceau = Vector3.Distance(centres[k - 1], centres[k]);
+            if (parcouru + morceau >= cible || k == centres.Count - 1)
+            {
+                float t = morceau > 1e-6f ? Mathf.Clamp01((cible - parcouru) / morceau) : 0f;
+                position = Vector3.Lerp(centres[k - 1], centres[k], t);
+                tangente = Tangente(k);
+                return true;
+            }
+            parcouru += morceau;
+        }
+        return false;
+    }
+
+    void MesurerLongueur()
+    {
+        float longueur = 0f;
+        for (int k = 1; k < centres.Count; k++) longueur += Vector3.Distance(centres[k - 1], centres[k]);
+        Longueur = longueur;
+    }
 
 
     // ---------- Quand refaire le tube ----------

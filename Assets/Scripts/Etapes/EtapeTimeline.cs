@@ -36,6 +36,20 @@ public class EtapeTimeline : Etape
              "Le mode lumières est mis tout de suite : on voit son bras.")]
     public bool monstrePrendLaCleAvant = false;
 
+    [Header("Les lumières pendant l'étape")]
+    [Tooltip("Coché : dès le début de l'étape (AVANT que le monstre prenne la clé), la chambre et le corridor s'allument,\n" +
+             "peu importe l'interrupteur, pour qu'on voie tout (le bras du monstre, les têtes, les journaux).\n" +
+             "L'étape attend ensuite que les têtes soient toutes tombées et les journaux posés, puis la chambre suit de nouveau\n" +
+             "l'interrupteur (allumée ou éteinte selon sa position). Les têtes peuvent encore se balancer : on ne les attend pas.")]
+    public bool allumerPendantLEtape = true;
+
+    [Tooltip("Secondes après la chute de la dernière tête et du dernier journal, avant de rendre la chambre à l'interrupteur\n" +
+             "(le temps du premier rebond de la corde).")]
+    [Min(0f)] public float secondesApresLaChute = 1f;
+
+    [Tooltip("Sécurité : au plus ce temps (secondes) d'attente après la Timeline, même si une chute n'est pas finie.")]
+    [Min(0f)] public float attenteMaxAnimations = 5f;
+
     [Header("En plus de la Timeline (optionnel)")]
     [Tooltip("Appelé au début de l'étape, en même temps que la Timeline.\nEx. : Têtes qui tombent → TetesQuiTombent.Lacher.")]
     public UnityEvent auDebut = new UnityEvent();
@@ -62,11 +76,48 @@ public class EtapeTimeline : Etape
     }
 
     bool attendLeMonstre;
+    bool attendLesAnimations;
 
     protected override void Entrer()
     {
         if (passerEnModeLumieres) Capteurs.ForcerModeLumieres();
+        if (allumerPendantLEtape) ToutAllumer();
         StartCoroutine(MonstrePuisTimeline());
+    }
+
+    /// <summary>La chambre (LumiereInterrupteur) et le corridor (LumieresCorridor) allumés, peu importe l'interrupteur.</summary>
+    static void ToutAllumer()
+    {
+        foreach (LumiereInterrupteur lumiere in FindObjectsByType<LumiereInterrupteur>(FindObjectsSortMode.None)) lumiere.ToutAllumer();
+        foreach (LumieresCorridor corridor in FindObjectsByType<LumieresCorridor>(FindObjectsSortMode.None)) corridor.ToutAllumer();
+    }
+
+    /// <summary>La chambre suit de nouveau l'interrupteur. (Le corridor, lui, reste allumé jusqu'à la fin : c'est voulu.)</summary>
+    static void RendreLesLumieresALInterrupteur()
+    {
+        foreach (LumiereInterrupteur lumiere in FindObjectsByType<LumiereInterrupteur>(FindObjectsSortMode.None)) lumiere.SuivreInterrupteur();
+    }
+
+    /// <summary>
+    /// Attend que les têtes soient toutes tombées et les journaux posés, puis « secondesApresLaChute ».
+    /// Au plus « attenteMaxAnimations ». Le balancement des têtes n'est pas attendu (il dure longtemps).
+    /// </summary>
+    IEnumerator AttendreLaFinDesAnimations()
+    {
+        TetesQuiTombent tetes = FindAnyObjectByType<TetesQuiTombent>();
+        JournauxQuiTombent journaux = FindAnyObjectByType<JournauxQuiTombent>();
+        attendLesAnimations = true;
+
+        float limite = Time.time + attenteMaxAnimations;
+        while (Time.time < limite &&
+               ((tetes != null && tetes.EnTrainDeTomber) || (journaux != null && journaux.EnTrainDeTomber)))
+        {
+            yield return null;
+        }
+
+        float reste = Mathf.Min(secondesApresLaChute, limite - Time.time);
+        if (reste > 0f) yield return new WaitForSeconds(reste);
+        attendLesAnimations = false;
     }
 
     IEnumerator MonstrePuisTimeline()
@@ -83,7 +134,10 @@ public class EtapeTimeline : Etape
 
     protected override void Sortir()
     {
+        attendLeMonstre = false;
+        attendLesAnimations = false;
         aLaFin.Invoke();
+        if (allumerPendantLEtape) RendreLesLumieresALInterrupteur();   // même si « A La Fin » ne le fait pas
     }
 
     IEnumerator Deroulement()
@@ -99,6 +153,7 @@ public class EtapeTimeline : Etape
         }
 
         yield return new WaitForSeconds(duree + attenteApres);
+        if (allumerPendantLEtape) yield return AttendreLaFinDesAnimations();
         Terminer();
     }
 
@@ -119,6 +174,7 @@ public class EtapeTimeline : Etape
     public override string InfoOperateur()
     {
         if (attendLeMonstre) return "Le monstre vient prendre la clé sur la table : les têtes et les journaux tombent après.";
+        if (attendLesAnimations) return "Attend la fin de la chute des têtes et des journaux, puis la chambre suit de nouveau l'interrupteur.";
         if (timeline == null) return $"Pas de Timeline assignée : attente de {dureeSansTimeline:0} s.";
         return $"Timeline : {timeline.time:0.0} / {timeline.duration:0.0} s";
     }

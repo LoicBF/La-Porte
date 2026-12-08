@@ -12,7 +12,7 @@ using UnityEngine;
 /// Pendant l'écran titre ET le fondu, les objets sont en pause (Capteurs.EnPause) : rien ne change dans le décor,
 /// aucun son d'objet. Seul l'écran titre entend l'interrupteur et la sonnette (le logo fait un battement plus fort).
 /// </summary>
-public class EtapeAttente : Etape
+public class EtapeAttente : Etape, IApercuEcranTitre
 {
     [Tooltip("Coché : les joueurs démarrent avec l'interrupteur + la sonnette en même temps.\n" +
              "Décoché : seul l'opérateur peut démarrer (Ctrl+N ou Page Down).")]
@@ -41,11 +41,41 @@ public class EtapeAttente : Etape
     public bool afficherEcranTitre = true;
     public EcranTitre.Reglages ecranTitre = new EcranTitre.Reglages();
 
+    public enum TexteApercu { Depart, InterrupteurEnBas }
+
+    [Header("Aperçu (hors Play)")]
+    [Tooltip("Coché : l'écran titre s'affiche dans la vue Game, hors Play, et change TOUT DE SUITE quand on modifie ses réglages.\n" +
+             "Le cercle rouge = ce qu'on voit par l'œillet (Zone Oeillet). Ne change rien au jeu (il disparaît au Play).\n" +
+             "Décocher pour revoir la scène dans la vue Game.")]
+    public bool apercuEcranTitre = false;
+
+    [Tooltip("Le texte montré dans l'aperçu : celui du départ, ou celui qui s'affiche quand l'interrupteur est vers le bas.")]
+    public TexteApercu texteDeLApercu = TexteApercu.Depart;
+
     EcranTitre ecran;
     float heureInterrupteur = float.NegativeInfinity;
     float heureSonnette = float.NegativeInfinity;
     bool demarre;
     bool abonne;
+
+    /// <summary>Le texte que l'écran titre montre au départ (Sonnette Seule : le texte court).</summary>
+    string TexteDeDepart => sonnetteSeule && !string.IsNullOrWhiteSpace(texteSonnetteSeule) ? texteSonnetteSeule : ecranTitre.texte;
+
+#if UNITY_EDITOR
+    void OnValidate()
+    {
+        // Pas pendant OnValidate lui-même (Unity interdit d'y créer ou détruire des objets) : juste après.
+        UnityEditor.EditorApplication.delayCall += () => { if (this != null) RafraichirApercu(); };
+    }
+#endif
+
+    public void RafraichirApercu()
+    {
+        string texte = texteDeLApercu == TexteApercu.InterrupteurEnBas ? texteInterrupteurEnBas : TexteDeDepart;
+        EcranTitre.MontrerApercu(this, ecranTitre, texte, false, ApercuVoulu);
+    }
+
+    public bool ApercuVoulu => apercuEcranTitre && afficherEcranTitre && gameObject.activeInHierarchy;
 
     protected override void Entrer()
     {
@@ -63,7 +93,7 @@ public class EtapeAttente : Etape
         {
             // Sonnette seule : le texte court. (Remis tout de suite : le réglage « Texte » de l'Inspector ne change pas.)
             string texte = ecranTitre.texte;
-            if (sonnetteSeule && !string.IsNullOrWhiteSpace(texteSonnetteSeule)) ecranTitre.texte = texteSonnetteSeule;
+            ecranTitre.texte = TexteDeDepart;
             ecran = EcranTitre.Creer(ecranTitre);
             ecranTitre.texte = texte;
         }

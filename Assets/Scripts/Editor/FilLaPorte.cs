@@ -42,7 +42,7 @@ public static class FilLaPorte
     [MenuItem("La Porte/Brancher le fil de la lampe")]
     static void Brancher()
     {
-        FilElectrique ancien = Object.FindFirstObjectByType<FilElectrique>(FindObjectsInactive.Include);
+        FilElectrique ancien = FilDeLaLampe();   // jamais la guirlande (un fil avec le script Guirlande)
         if (ancien != null && !EditorUtility.DisplayDialog("La Porte",
                 $"La scène a déjà un fil (« {ancien.name} »).\n\n" +
                 "Le refaire ? Son trajet sera recalculé : si vous avez déplacé ses points, ces changements seront perdus.",
@@ -263,6 +263,16 @@ public static class FilLaPorte
         objet.transform.SetParent(parent, false);
         objet.transform.SetPositionAndRotation(position, rotation);
         return objet.transform;
+    }
+
+    /// <summary>Le fil de la lampe : un FilElectrique qui n'est PAS la guirlande. Null s'il n'y en a pas.</summary>
+    public static FilElectrique FilDeLaLampe()
+    {
+        foreach (FilElectrique fil in Object.FindObjectsByType<FilElectrique>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (fil.GetComponent<Guirlande>() == null) return fil;
+        }
+        return null;
     }
 
     /// <summary>Enlève l'ancien fil et son bout (accroché à la lampe).</summary>

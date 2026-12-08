@@ -22,11 +22,12 @@ Dans l'éditeur, choisir *Display 1* (la pièce), *Display 2* (le corridor) ou *
 3. Menu **La Porte → Ajouter les placeholders de test** (voir section 8).
 4. Menu **La Porte → Brancher les têtes (Head_01 à Head_05)** (voir section 8).
 5. Menu **La Porte → Brancher les journaux** (voir section 8, « Les journaux »).
-6. Menu **La Porte → Ajouter les étincelles à la prise** (voir section 3).
+6. Menu **La Porte → Ajouter les étincelles à la prise** (voir section 3). Ensuite, menu **La Porte → Rendre les étincelles plus visibles**.
 7. Menu **La Porte → Brancher les sons** (voir section 7, « Le son »).
 8. Menu **La Porte → Ajouter le reflet sur la clé** (voir section 3, « Le reflet de la clé »).
+8. Menu **La Porte → Ajouter le reflet sur la clé de la chambre** (voir section 3, « Le reflet de la clé de la chambre »).
 9. Menu **La Porte → Tableau phosphorescent** (voir section 3, « Le tableau phosphorescent »).
-9. Menu **La Porte → Brancher le fil de la lampe** (voir section 3, « Le fil de la lampe »).
+9. Menu **La Porte → Faire la guirlande**, le fil sélectionné (voir section 3, « La guirlande »).
 10. Ctrl+S.
 
 Ces menus ne font rien si la scène contient déjà ce qu'ils ajoutent (`Jeu`, `Placeholders (à remplacer)`, `EtincellesPrise`, le reflet de la clé). Le fil de la lampe, lui, demande d'abord s'il faut le refaire.
@@ -50,9 +51,10 @@ light middle             CopyLightIntensity : copie l'intensité de light 3
 light rightside          CopyLightIntensity : copie l'intensité de light 3
 Light (la lampe sur pied)           LampeSurPied
 Point Light (7)          LumiereInterrupteur (Inverser coché)
-Étincelles de la prise   Particle System + EtincellesPrise (devant « Outlet »)
-Fil de la lampe          FilElectrique : le fil de la prise au pied de la lampe (son bout est un enfant de « Lamp »)
+Étincelles de la prise   Particle System + EtincellesPrise (à la racine, sur le dessus de la lampe, gerbe en cône qui monte)
+Guirlande                FilElectrique + Guirlande, le fil au-dessus du rideau et ses ampoules (retour de l'énigme des couleurs)
 Reflet (Clé du concierge) RefletIndice : le petit reflet qui flashe sur la clé pendue (suit « Clé du concierge »)
+Reflet (Clé de la chambre) RefletIndice, le reflet de la clé sur la table de la chambre (suit « Key »)
 Room Camera              la pièce (VISITEUR) : Display 1 dans la scène, l'écran choisi quand le jeu roule (section 7)
 Corridor Camera          le corridor (LOCATAIRE) : Display 2 dans la scène, l'écran choisi quand le jeu roule (section 7)
 Placeholders (à remplacer)          bips seulement (plus de texte : menu « Retirer les textes placeholder »)
@@ -82,7 +84,7 @@ Comme dans une escape room : les objets répondent tout le temps, et le « maît
 | **Poignée** (locataire) | **Seulement quand l'interrupteur est allumé.** Au repos : la lumière du plafond la plus proche de la caméra du corridor est allumée. Tournée vers le haut **ou** vers le bas : la zone éclairée glisse vers le fond du corridor. `light lefside`, `light middle` et `light rightside` (juste au-dessus de la caméra) suivent l'intensité de `light 3`, la plus proche. **Interrupteur fermé** (tout le corridor allumé) : tourner la poignée fait **scintiller** les lumières à sa position, avec le même scintillement que la lampe sur pied. Ça montre au locataire que la poignée fait quelque chose (réglages *Scintillement* sur `Lights → LumieresCorridor`). |
 | **Interrupteur** (locataire) | **Fermé** : **toutes les lumières du corridor sont allumées**, en blanc. **Allumé** : le corridor s'assombrit et seule la zone de la poignée reste éclairée; `light 3`, `light 2`, `light 1` prennent les couleurs de la solution, dans l'ordre (tiré au hasard à chaque partie). Les autres (`light middle`, et `light lefside` / `light rightside` qui la suivent) sont **éteintes**, plafonnier compris : leur blanc passait pour une couleur de la combinaison (*Eteindre Hors Code*). Poignée au repos, le corridor est donc noir : il faut la tourner pour voir la 1re couleur. Dans ce mode, les 3 lumières du code éclairent plus loin et plus fort (*Portee Couleurs* : 7,5 au lieu de 5; *Intensite Couleurs* : × 1,5); elles reprennent leurs valeurs en mode lumières. Pour des couleurs plus franches dans le corridor seulement (la lampe de la chambre garde celles de `ReglagesJeu`) : *Saturation Couleurs* (1 = telles quelles, 2 = deux fois plus saturées) et *Couleurs A Pleine Luminosite* sur `Lights → LumieresCorridor`. Le passage d'un mode à l'autre est progressif (*Vitesse* sur `Lights → LumieresCorridor`). La lampe sur pied s'allume. `Point Light (7)` s'éteint. **Fermé** : tout l'inverse (corridor tout allumé en blanc, lampe éteinte, `Point Light (7)` allumée). **Au début de l'étape 2**, le jeu passe tout seul en **mode lumières** (plafond de la pièce allumé, lampe éteinte, corridor en blanc) et **y reste** jusqu'à ce que quelqu'un bascule l'interrupteur. L'interrupteur physique est alors encore levé : à partir de là, **chaque bascule change de mode**, peu importe sa position (`Capteurs.ForcerModeLumieres`, case *Passer En Mode Lumieres* sur `2 - Indices`). Le corridor reste tout en blanc jusqu'à la fin. **À partir de l'étape 3**, une bascule passe en **mode couleurs** : `Point Light (7)` éteinte, lampe sur pied allumée, et les **chiffres phosphorescents** des journaux tombés brillent en vert. Une autre bascule revient en **mode lumières** : on voit les visages, les chiffres sont invisibles. |
 | **Heurtoir** (visiteur) | La lampe sur pied tremble (animation `Lamp_interact`). **Allumée** : elle passe à la couleur suivante (en boucle). **Éteinte** : elle tremble ET sa lumière scintille un instant, puis redevient éteinte (pour montrer qu'on peut interagir avec elle; décocher *Scintiller Si Eteinte* sur `LampeSurPied` pour qu'elle tremble seulement). |
-| **Sonnette** (visiteur) | **Lampe éteinte** : des **étincelles** sortent de la prise électrique (« Outlet »), à chaque coup. **Lampe allumée** : pas d'étincelles. À l'étape 1, elle sert aussi à sélectionner la couleur (lampe allumée). |
+| **Sonnette** (visiteur) | **Lampe éteinte** : des **étincelles** sortent du dessus de la lampe, à chaque coup (la prise est cachée par l'œillet, on ne la voit jamais). **Lampe allumée** : pas d'étincelles. À l'étape 1, elle sert aussi à sélectionner la couleur (lampe allumée). |
 
 La lampe sur pied commence sur la couleur de la LED de l'Arduino (`/couleur`). Sans Arduino : la **première couleur qui ne fait pas partie de la solution**; avec 3 couleurs, la solution les utilise toutes, donc la lampe commence sur la première (Bleu).
 
@@ -121,7 +123,58 @@ Réglages sur `Reflet (Clé du concierge)` :
 
 **Tester** : Play, aller à l'étape 4 (**Ctrl + N** / Page Down), regarder le corridor : premier flash 1,5 s après la chute de la clé. Pour un flash tout de suite : clic droit sur le titre du composant → **Flasher maintenant**.
 
-### Le fil de la lampe
+### Le reflet de la clé de la chambre
+
+La clé posée sur la table de la chambre (`Key`, celle que le monstre vient prendre au début de « 2 - Indices ») a aussi son étoile. Elle flashe tout le temps que la clé se voit, y compris dans la main du monstre. Elle s'arrête quand il est reparti avec la clé.
+
+1. Menu **La Porte → Ajouter le reflet sur la clé de la chambre**, puis Ctrl+S. Le menu vise la clé tout seul, sans regarder la sélection. Il prend la clé du champ *Cle De La Scene* de `MonstreDirecteur` (rempli par « Brancher le monstre »), ou à défaut l'objet `Key`.
+2. Le reflet s'appelle `Reflet (Clé de la chambre)`. Il prend les mêmes réglages que celui du concierge.
+3. Si la scène contient déjà un reflet dont le nom contient « chambre » mais qui suit une autre clé, le menu le **répare** (il le rebranche sur `Key`). Il le laisse à sa place s'il est déjà sur la clé, sinon il le met sur le dessus.
+4. Au besoin, déplacer l'étoile jaune sur la clé dans la vue Scene, puis Ctrl+S.
+
+Le menu « Ajouter le reflet sur la clé » (celui du concierge) ne touche jamais à ce reflet.
+
+**Tester.** Play, regarder la vue de la chambre. Premier flash 1,5 s après l'écran titre, puis environ toutes les 4 s. Ça continue quand le monstre tient la clé et ça s'arrête quand il est reparti.
+
+### La guirlande
+
+La guirlande est accrochée au-dessus du rideau de la chambre. Elle montre au visiteur où il en est dans l'énigme des couleurs. Chaque bonne couleur confirmée à la sonnette **s'allume sur la guirlande**, dans l'ordre du code.
+
+C'est un fil (`FilElectrique`, le même que l'ancien fil de la lampe) avec le script `Guirlande`, qui accroche les ampoules dessous. Les ampoules sont fabriquées par le script. Elles ne sont pas enregistrées dans la scène et il n'y a rien à modéliser.
+
+1. Sélectionner le fil dans la Hierarchy, puis menu **La Porte → Faire la guirlande**, puis Ctrl+S. Le menu ajoute le script, crée le matériau `Assets/Materials/Guirlande verre.mat`, renomme l'objet `Guirlande` et le branche sur `1 - Énigme des couleurs` (champ *Guirlande*).
+2. Pour changer le trajet, déplacer `Point 1`, `Point 2`… dans la vue Scene. Les ampoules suivent tout de suite, sans Play.
+3. Pour voir les couleurs sans Play, cocher *Apercu Allumees*.
+
+| Ce qui se passe | La guirlande |
+|---|---|
+| Début de l'étape 1 | Tout est éteint |
+| Bonne couleur | Ses ampoules s'allument de cette couleur |
+| Mauvaise couleur | Les ampoules allumées clignotent avec la lampe, puis s'éteignent (on recommence du début) |
+| Combinaison réussie | Tout clignote 4 fois avec la lampe, puis s'éteint pour le reste de la partie |
+| Étape sautée (opérateur) | Tout s'éteint d'un coup |
+| Coupure de courant du monstre | Les ampoules baissent avec les autres lumières |
+
+Réglages sur `Guirlande` (script Guirlande).
+
+| Réglage | Effet |
+|---|---|
+| Nombre Ampoules | Combien d'ampoules. Au moins le nombre de couleurs du code (3) |
+| Repartition | *Par Groupes*, chaque couleur allume un morceau du fil (6 ampoules = 2 par couleur). *Une Par Couleur*, une ampoule par couleur au début du fil, les autres restent éteintes |
+| Marge Aux Bouts | L'espace sans ampoule à chaque bout du fil |
+| Taille Ampoule / Cotes | La taille d'une ampoule (douille comprise) et son nombre de côtés |
+| Materiau Verre / Materiau Douille | Vide pour la douille = le matériau du fil |
+| Couleur Eteinte / Brillance | Le verre éteint, et à quel point les couleurs éclatent |
+| Duree Fondu | Le temps pour qu'une ampoule s'allume ou s'éteigne |
+| Lumieres / Portee / Intensite | Chaque ampoule allumée éclaire un peu autour d'elle, de sa couleur |
+
+Les réglages du trajet (Rayon, Cotes, Morceaux Par Point, Fiche) sont sur le script `FilElectrique`, sur le même objet. Décocher *Fiche* pour enlever la petite boîte au premier point.
+
+**Tester.** Play, étape 1, allumer la lampe, choisir la bonne couleur au heurtoir puis sonner (S). La première ampoule doit s'allumer de cette couleur.
+
+### Le fil de la lampe (plus utilisé)
+
+Le jeu n'utilise plus ce fil. Son objet est devenu la guirlande. « Réparer la scène » ne le recrée plus, et les menus du fil ne touchent jamais à la guirlande.
 
 Un fil électrique relie la prise (`Outlet`) au pied de la lampe sur pied. La fiche est dans la prise du bas. Le fil descend devant la plinthe, puis fait une petite courbe sur le plancher et entre dans le pied de la lampe. Pas de modèle Blender : le script `FilElectrique` fabrique le tube lui-même.
 
@@ -151,7 +204,7 @@ Relancer le menu **recalcule le trajet** (par exemple après avoir déplacé la 
 |---|---|---|---|---|
 | 0 | Attente des joueurs | Tout est remis à neuf. **Écran titre** sur les deux écrans (voir plus bas). **Les objets sont en pause** jusqu'à la fin du fondu : rien ne change dans le décor, aucun son d'objet. | Le locataire **bascule l'interrupteur** et le visiteur **sonne**, **en même temps** (moins de 1,5 s d'écart, peu importe qui commence). Ou Ctrl + N (Page Down). Les deux écrans font alors un fondu vers la scène. | — |
 | 1 | Énigme des couleurs | **Le monstre arrive** (coupure de courant, il apparaît, puis il avance toutes les 30 s : voir « Le monstre » plus bas). **Locataire** : interrupteur → révèle l'ordre des couleurs et allume la lampe; poignée → promène la zone éclairée pour voir chaque couleur. **Visiteur** : heurtoir → couleur suivante; sonnette → sélectionne la couleur affichée (seulement si la lampe est allumée). | Les 3 couleurs (Bleu, Rouge, Vert) sont sélectionnées dans l'ordre de la partie (**tiré au hasard**, affiché dans le panneau opérateur). | Rien à remettre |
-| 2 | Indices | Le jeu passe en **mode lumières** et y reste (plafond allumé, lampe éteinte, corridor en blanc), même si l'interrupteur est encore levé. **D'abord, le monstre prend la clé** : il passe le bras par la porte de la chambre et emporte la clé posée sur la table, encore vide (environ 3 s; voir « Le monstre »). **Ensuite**, Timeline `Indices` (2,1 s) : **2 têtes choisies au hasard** parmi les 5 tombent de la ventilation du corridor, l'une après l'autre, dans un ordre au hasard, et restent pendues à une corde élastique (le heurtoir les fait bouger); **en même temps**, le journal de chaque tête tombe de la bibliothèque sur la table de la pièce, avec un leurre (le journal d'une autre tête) : 4 journaux sur la table, à des places au hasard (JournauxQuiTombent). | La Timeline est finie | La Timeline est mise à sa dernière image (têtes pendues, journaux sur la table) |
+| 2 | Indices | **Dès le début, la chambre et le corridor s'allument**, peu importe l'interrupteur, pour qu'on voie le bras du monstre, les têtes et les journaux. **D'abord, le monstre prend la clé** : il passe le bras par la porte de la chambre et emporte la clé posée sur la table, encore vide (environ 3 s; voir « Le monstre »). **Ensuite**, Timeline `Indices` (2,1 s) : **2 têtes choisies au hasard** parmi les 5 tombent de la ventilation du corridor, l'une après l'autre, dans un ordre au hasard, et restent pendues à une corde élastique (le heurtoir les fait bouger); **en même temps**, le journal de chaque tête tombe de la bibliothèque sur la table de la pièce, avec un leurre (le journal d'une autre tête) : 4 journaux sur la table, à des places au hasard (JournauxQuiTombent). **À la fin**, l'étape attend que la dernière tête soit tombée et les journaux posés, plus 1 s (le premier rebond de la corde), puis la chambre suit de nouveau l'interrupteur. Le balancement des têtes n'est pas attendu. Le corridor reste allumé. Réglages sur `2 - Indices`, *Allumer Pendant L Etape*, *Secondes Apres La Chute*, *Attente Max Animations* (une sécurité, 5 s). | La Timeline est finie, et les têtes et les journaux sont tombés | La Timeline est mise à sa dernière image (têtes pendues, journaux sur la table) |
 | 3 | Code du numpad | Le locataire décrit les têtes, dans l'ordre où elles sont tombées. Le visiteur trouve leurs numéros sur les journaux tombés : à la lumière il reconnaît les visages, dans le noir (interrupteur levé) il lit le numéro phosphorescent peint sur chaque visage. Il entre le code. **Le code change à chaque partie** : Unity l'envoie à TouchDesigner, qui le vérifie. Aucun texte n'est affiché : seulement des bips (bon / mauvais code). | TouchDesigner envoie « bon code » | Rien à remettre |
 | 4 | Porte ouverte | **Coupure de courant : le monstre disparaît** (si le bon code arrive avant la fin du temps du monstre). Puis les têtes remontent dans la ventilation, la clé tombe et le concierge vient la glisser dans la fente de la porte (voir « Les têtes » et « Le son »). Bips de fin. Envoi OSC de la serrure si une adresse est remplie (vide pour l'instant). Quand le concierge est reparti : l'**écran de fin** « Utilisez la clé pour ouvrir la porte et finir l'expérience » (voir « L'écran de fin ») | **15 s** après l'écran de fin, l'expérience recommence à l'écran titre | — |
 
@@ -258,6 +311,10 @@ Réglages sur `Jeu → 0 - Attente des joueurs` :
 | Fenetre Secondes | L'écart maximum entre l'interrupteur et la sonnette pour que ça compte « en même temps » (1,5 s) |
 | Afficher Ecran Titre | Décoché : pas d'écran titre ni de pause (la scène est visible pendant l'attente et les objets y réagissent; au démarrage, le jeu revient en mode lumières) |
 | Ecran Titre → Logo / Taille Logo | Le logo, et sa hauteur en % de l'écran |
+| Ecran Titre → Zone Oeillet | La partie visible à travers l'œillet, un cercle au centre (son diamètre en fraction de la hauteur de l'écran, 0,5 par défaut). Le logo et le texte sont réduits pour tenir entièrement dedans. Plus petit = plus petit. 1 = pas de limite. Le même réglage existe pour l'écran de fin, sur `4 - Porte ouverte` (*Ecran Fin → Zone Oeillet*) |
+| Ecran Titre → Marge Oeillet | Le vide gardé entre le contenu et le bord du cercle, en fraction du diamètre (0,1 par défaut). Plus grand = tout reste plus loin du bord. Dans l'aperçu, c'est le cercle pâle. Existe aussi pour l'écran de fin |
+| Ecran Titre → Largeur Lignes | La longueur des lignes du texte, en fraction de la place utile du cercle (0,8 par défaut). Plus petit = lignes plus courtes, le texte passe plus souvent à la ligne. Si le texte reste sur une seule ligne trop longue, baisser cette valeur. Existe aussi pour l'écran de fin |
+| Apercu Ecran Titre / Texte De L Apercu | Cocher pour voir l'écran titre dans la vue Game, **hors Play**. Il change tout de suite quand on modifie un réglage (taille, texte, Zone Oeillet…). Le cercle rouge montre ce qu'on voit par l'œillet, le cercle pâle montre la marge, et le reste est assombri. Décocher la case retire l'aperçu en moins d'une demi-seconde, quoi qu'il arrive. En dernier recours, le menu *La Porte → Retirer les aperçus des écrans* les enlève tous. *Texte De L Apercu* choisit le texte montré (celui du départ, ou celui de l'interrupteur vers le bas). Décocher pour revoir la scène. L'aperçu n'est jamais enregistré et disparaît au Play. Sur `4 - Porte ouverte`, la même case s'appelle *Apercu Ecran Fin* |
 | Ecran Titre → Texte / Taille Texte / Couleur Texte | Le petit texte en bas |
 | Ecran Titre → Battements Par Minute | 40 = lent (par défaut). Plus haut = plus rapide |
 | Ecran Titre → Amplitude | De combien le logo grossit (0,08 = 8 %) |
@@ -293,7 +350,7 @@ L'écran titre est créé par le script (`EcranTitre`) : **il n'y a rien à mett
 - **Combinaison réussie** : la lampe clignote 4 fois vite + 3 bips qui montent → étape 2.
 - **Après l'énigme** (réussie ou sautée) : la lampe continue de suivre la LED de l'Arduino (*Couleur Apres Reussite* est vide sur `1 - Énigme des couleurs` : le mauve n'existe plus avec 3 couleurs). Sans Arduino, on peut y mettre le nom d'une couleur de `ReglagesJeu` pour que la lampe la garde.
 - **Sonnette avec la lampe éteinte** : ne compte pas.
-- **Indice** : si personne ne cogne ni ne sonne pendant **6 s**, la lampe tremble pour attirer l'œil, et ça recommence toutes les 6 s. **Dès le premier coup de heurtoir de l'étape, l'indice s'arrête pour de bon** (le visiteur a compris). Réglages sur `1 - Énigme des couleurs` : décocher *Indice Actif* pour ne jamais avoir l'indice; *Secondes Avant Indice* pour le délai.
+- **Pas d'indice automatique.** La lampe tremble seulement quand on cogne avec le heurtoir. Elle ne bouge jamais toute seule.
 
 ### Détails du numpad (étape 3)
 
@@ -626,6 +683,7 @@ Réglages sur `Journaux qui tombent → JournauxQuiTombent` :
 | Durée Sortie / Distance Sortie / Bascule | Le journal glisse hors de l'étagère en penchant vers la pièce |
 | Élan / Gravité | Petit saut vers le haut au départ, puis la chute (plus de gravité = plus rapide) |
 | Rebond / Durée Rebond | Le petit rebond sur la table (0 = aucun) |
+| Agrandissement | Les journaux qui tombent grossissent un peu pendant la chute (1,15 = 15 % plus grands sur la table). 1 = même taille que sur l'étagère. Trop grand, ils peuvent se toucher sur la table |
 | Lumiere Piece | La lumière qui commande les chiffres (vide = `Point Light (7)`, trouvée toute seule) : éteinte = les chiffres brillent |
 | Couleur Lueur / Intensite Lueur | Le vert des chiffres et leur force dans le noir |
 | Lueur Minimum / Duree Declin / Duree Recharge | Dans le noir, la lueur baisse jusqu'à ce minimum en « Durée Déclin » secondes; à la lumière, elle se recharge en « Durée Recharge » secondes |

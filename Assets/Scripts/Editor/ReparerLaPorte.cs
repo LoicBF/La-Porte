@@ -307,7 +307,10 @@ public static class ReparerLaPorte
         }
         else rapport.Add("✔ Étapes du jeu (GestionnaireEtapes) en place.");
 
-        Relancer(NomEtincelles, "La Porte/Ajouter les étincelles à la prise");
+        // Par le script, pas par le nom : l'objet a pu être renommé (ex. « Étincelles de la lampe »).
+        EtincellesPrise etincelles = Object.FindFirstObjectByType<EtincellesPrise>(FindObjectsInactive.Include);
+        if (etincelles != null) rapport.Add($"✔ « {etincelles.name} » en place.");
+        else Relancer(NomEtincelles, "La Porte/Ajouter les étincelles à la prise");
         Relancer(NomGroupeJournaux, "La Porte/Brancher les journaux");
         RelancerLeFil();
 
@@ -320,16 +323,21 @@ public static class ReparerLaPorte
     }
 
     /// <summary>
-    /// Le fil de la lampe : manquant, ou un de ses points a disparu (ex. « Lamp » renommée dans Blender) → on le refait.
+    /// Le fil de la lampe : un de ses points a disparu (ex. « Lamp » renommée dans Blender) → on le refait.
+    /// Il n'est plus recréé s'il manque : le jeu ne l'utilise plus (son fil est devenu la guirlande).
+    /// La guirlande, elle, n'est jamais refaite ici (ses points sont placés à la main).
     /// </summary>
     static void RelancerLeFil()
     {
         const string menu = "La Porte/Brancher le fil de la lampe";
-        FilElectrique fil = Object.FindFirstObjectByType<FilElectrique>(FindObjectsInactive.Include);
+
+        Guirlande guirlande = Object.FindFirstObjectByType<Guirlande>(FindObjectsInactive.Include);
+        if (guirlande != null) rapport.Add($"✔ Guirlande « {guirlande.name} » en place ({guirlande.nombreAmpoules} ampoules).");
+
+        FilElectrique fil = FilLaPorte.FilDeLaLampe();
         if (fil == null)
         {
-            rapport.Add("⚠ Fil de la lampe (FilElectrique) manquant : je relance « Brancher le fil de la lampe ».");
-            Relancer(menu);
+            rapport.Add("✔ Pas de fil de la lampe (plus utilisé). Pour en remettre un : « La Porte → Brancher le fil de la lampe ».");
             return;
         }
 

@@ -11,7 +11,7 @@ using UnityEngine.Playables;
 ///      et finir l'expérience ». Il arrive en fondu sur les deux écrans, quand le concierge est reparti.
 ///   4. « Secondes Ecran Fin » (15 s) plus tard, l'expérience recommence à l'écran titre pour les prochains joueurs.
 /// </summary>
-public class EtapeFin : Etape
+public class EtapeFin : Etape, IApercuEcranTitre
 {
     [Tooltip("Optionnel : une Timeline de fin. Décocher « Play On Awake » sur le PlayableDirector.")]
     public PlayableDirector timelineFin;
@@ -51,8 +51,29 @@ public class EtapeFin : Etape
     [Tooltip("Filet de sécurité : l'écran de fin arrive au plus tard ces secondes après le bon code (si le concierge reste bloqué).")]
     public float secondesMaxAvantEcranFin = 60f;
 
+    [Header("Aperçu (hors Play)")]
+    [Tooltip("Coché : l'écran de fin s'affiche dans la vue Game, hors Play, et change TOUT DE SUITE quand on modifie ses réglages.\n" +
+             "Le cercle rouge = ce qu'on voit par l'œillet (Zone Oeillet). Ne change rien au jeu (il disparaît au Play).\n" +
+             "Décocher pour revoir la scène dans la vue Game.")]
+    public bool apercuEcranFin = false;
+
     EcranTitre ecran;
     float heureEcranFin = -1f;
+
+#if UNITY_EDITOR
+    void OnValidate()
+    {
+        // Pas pendant OnValidate lui-même (Unity interdit d'y créer ou détruire des objets) : juste après.
+        UnityEditor.EditorApplication.delayCall += () => { if (this != null) RafraichirApercu(); };
+    }
+#endif
+
+    public void RafraichirApercu()
+    {
+        EcranTitre.MontrerApercu(this, ecranFin, null, true, ApercuVoulu);
+    }
+
+    public bool ApercuVoulu => apercuEcranFin && afficherEcranFin && gameObject.activeInHierarchy;
 
 
     protected override void Entrer()

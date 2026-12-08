@@ -35,6 +35,19 @@ public class EcranTitre : MonoBehaviour
                  "Le tout reste toujours entièrement visible, même sur un écran moins large que 16:9.")]
         [Range(0.3f, 1f)] public float tailleGlobale = 0.7f;
 
+        [Tooltip("La partie de l'écran qu'on voit à travers l'ŒILLET : un cercle au centre, son diamètre en fraction\n" +
+                 "de la hauteur de l'écran (0,5 = la moitié). Le logo et le texte sont réduits pour tenir ENTIÈREMENT dedans.\n" +
+                 "Plus petit = texte plus petit. 1 = pas de limite (tout l'écran).")]
+        [Range(0.2f, 1f)] public float zoneOeillet = 0.5f;
+
+        [Tooltip("Le vide entre le contenu et le bord du cercle de l'œillet, en fraction du diamètre (0,1 = 10 % de chaque côté).\n" +
+                 "Plus grand = tout reste plus loin du bord. Dans l'aperçu, c'est le cercle pâle.")]
+        [Range(0f, 0.35f)] public float margeOeillet = 0.1f;
+
+        [Tooltip("La longueur des lignes du texte, en fraction de la largeur utile du cercle (sans la marge).\n" +
+                 "Plus petit = lignes plus courtes, le texte passe plus souvent à la ligne. 1 = toute la largeur.")]
+        [Range(0.3f, 1f)] public float largeurLignes = 0.8f;
+
         [TextArea(2, 4)]
         public string texte = "Appuyez sur l'interrupteur et interagissez avec la sonnette en même temps pour commencer l'expérience";
 
@@ -73,6 +86,13 @@ public class EcranTitre : MonoBehaviour
     float debutFondu = -1f;
     float debutApparition = -1f;
 
+    // L'aperçu de l'éditeur (hors Play) : un seul écran, dans la vue Game, sans pause ni battement.
+    // Sérialisés : ils survivent à une recompilation, pour qu'on puisse toujours retrouver et retirer l'aperçu.
+    [SerializeField, HideInInspector] bool apercu;
+    [SerializeField, HideInInspector] MonoBehaviour proprietaireApercu;
+    Texture2D textureCercle;
+    const string PrefixeApercu = "Aperçu de l'écran";
+
 
     // ---------- Utilisé par EtapeAttente (l'écran titre) et EtapeFin (l'écran de fin) ----------
 
@@ -83,6 +103,7 @@ public class EcranTitre : MonoBehaviour
     public static EcranTitre Creer(Reglages reglages, string nom = "Écran titre (créé par 0 - Attente des joueurs)",
                                    bool enFondu = false, bool sansLogo = false)
     {
+        RetirerLesApercus(null);   // un aperçu de l'éditeur ne doit jamais rester par-dessus le vrai écran
         var objet = new GameObject(nom);
         var ecran = objet.AddComponent<EcranTitre>();
         ecran.reglages = reglages;
@@ -91,6 +112,129 @@ public class EcranTitre : MonoBehaviour
         if (enFondu) ecran.Apparaitre();
         return ecran;
     }
+
+
+    // ---------- L'aperçu dans l'éditeur (hors Play) ----------
+
+    /// <summary>
+    /// Montre (ou retire) l'aperçu de cet écran dans la vue Game, hors Play. « proprietaire » = le script qui le demande
+    /// (ex. l'étape « 0 - Attente des joueurs ») : chacun a son aperçu. « texte » vide = le texte des réglages.
+    /// Ne fait rien en Play. L'aperçu n'est jamais enregistré dans la scène.
+    /// Filet de sécurité : toutes les 0,25 s, un aperçu dont le propriétaire ne le veut plus est retiré (VerifierLesApercus).
+    /// </summary>
+    public static void MontrerApercu(MonoBehaviour proprietaire, Reglages reglages, string texte, bool sansLogo, bool afficher)
+    {
+        if (proprietaire == null) return;
+        RetirerLesApercus(proprietaire);
+        if (!afficher || Application.isPlaying || reglages == null) return;
+
+        string avant = reglages.texte;
+        if (!string.IsNullOrEmpty(texte)) reglages.texte = texte;
+        try
+        {
+            var objet = new GameObject($"{PrefixeApercu} ({proprietaire.name})") { hideFlags = HideFlags.DontSave };
+            var ecran = objet.AddComponent<EcranTitre>();
+            ecran.apercu = true;
+            ecran.proprietaireApercu = proprietaire;
+            ecran.reglages = reglages;
+            ecran.sansLogo = sansLogo;
+            ecran.Construire();
+            foreach (Transform enfant in objet.GetComponentsInChildren<Transform>(true)) enfant.gameObject.hideFlags = HideFlags.DontSave;
+        }
+        finally
+        {
+            reglages.texte = avant;   // le réglage de l'Inspector ne change pas
+        }
+    }
+
+    /// <summary>Retire les aperçus de l'éditeur (de ce propriétaire, ou tous si null).</summary>
+    public static void RetirerLesApercus(MonoBehaviour proprietaire)
+    {
+        foreach (EcranTitre ecran in Resources.FindObjectsOfTypeAll<EcranTitre>())
+        {
+            if (!EstUnApercu(ecran)) continue;
+            if (proprietaire != null && ecran.proprietaireApercu != proprietaire) continue;
+            Detruire(ecran);
+        }
+    }
+
+    /// <summary>
+    /// Un aperçu de l'éditeur ? On le reconnaît à sa case cachée OU à son nom : même un aperçu resté d'une ancienne
+    /// version, ou sorti de la scène (scène rechargée), est retrouvé. Le vrai écran du jeu n'a jamais ce nom.
+    /// </summary>
+    static bool EstUnApercu(EcranTitre ecran)
+    {
+        if (ecran == null) return false;
+#if UNITY_EDITOR
+        if (UnityEditor.EditorUtility.IsPersistent(ecran)) return false;   // un fichier du projet, pas un objet de la scène
+#endif
+        return ecran.apercu || ecran.gameObject.name.StartsWith(PrefixeApercu);
+    }
+
+    static void Detruire(EcranTitre ecran)
+    {
+        if (Application.isPlaying) Destroy(ecran.gameObject);
+        else DestroyImmediate(ecran.gameObject);
+    }
+
+#if UNITY_EDITOR
+    /// <summary>Les aperçus partent avant le Play, et reviennent après (et après une recompilation), si leur case est cochée.</summary>
+    [UnityEditor.InitializeOnLoadMethod]
+    static void SuivreLeModePlay()
+    {
+        UnityEditor.EditorApplication.playModeStateChanged += etat =>
+        {
+            if (etat == UnityEditor.PlayModeStateChange.ExitingEditMode) RetirerLesApercus(null);
+            if (etat == UnityEditor.PlayModeStateChange.EnteredEditMode) UnityEditor.EditorApplication.delayCall += RafraichirTousLesApercus;
+        };
+        UnityEditor.SceneManagement.EditorSceneManager.sceneClosing += (scene, retiree) => RetirerLesApercus(null);
+        UnityEditor.SceneManagement.EditorSceneManager.sceneOpened += (scene, mode) => UnityEditor.EditorApplication.delayCall += RafraichirTousLesApercus;
+        UnityEditor.EditorApplication.update += VerifierLesApercus;
+        UnityEditor.EditorApplication.delayCall += RafraichirTousLesApercus;
+    }
+
+    static void RafraichirTousLesApercus()
+    {
+        if (Application.isPlaying) return;
+        RetirerLesApercus(null);   // on repart de zéro : chaque étape remet le sien si sa case est cochée
+        foreach (MonoBehaviour script in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (script is IApercuEcranTitre avecApercu) avecApercu.RafraichirApercu();
+        }
+    }
+
+    static double prochaineVerification;
+
+    /// <summary>
+    /// Le filet de sécurité, 4 fois par seconde : un aperçu est retiré si on est en Play, si son étape n'existe plus,
+    /// si sa case est décochée, ou s'il est en double. Quoi qu'il arrive, décocher la case le fait partir.
+    /// </summary>
+    static void VerifierLesApercus()
+    {
+        double maintenant = UnityEditor.EditorApplication.timeSinceStartup;
+        if (maintenant < prochaineVerification) return;
+        prochaineVerification = maintenant + 0.25;
+
+        var dejaVus = new System.Collections.Generic.HashSet<MonoBehaviour>();
+        foreach (EcranTitre ecran in Resources.FindObjectsOfTypeAll<EcranTitre>())
+        {
+            if (!EstUnApercu(ecran)) continue;
+            MonoBehaviour proprietaire = ecran.proprietaireApercu;
+            bool garder = !Application.isPlaying
+                          && proprietaire != null
+                          && proprietaire is IApercuEcranTitre avecApercu && avecApercu.ApercuVoulu
+                          && dejaVus.Add(proprietaire);
+            if (!garder) Detruire(ecran);
+        }
+    }
+
+    [UnityEditor.MenuItem("La Porte/Retirer les aperçus des écrans (titre et fin)")]
+    static void RetirerLesApercusDuMenu()
+    {
+        RetirerLesApercus(null);
+        Debug.Log("[La Porte] Aperçus de l'écran titre et de l'écran de fin retirés. Ils reviennent si leur case est encore cochée.");
+    }
+#endif
 
     /// <summary>Fondu de la scène vers cet écran, sur les deux écrans des joueurs.</summary>
     public void Apparaitre()
@@ -128,14 +272,17 @@ public class EcranTitre : MonoBehaviour
 
     void Construire()
     {
-        EstAffiche = true;
-        Capteurs.MettreEnPause(true);   // les objets ne réagissent plus jusqu'à la fin du fondu
+        if (!apercu)
+        {
+            EstAffiche = true;
+            Capteurs.MettreEnPause(true);   // les objets ne réagissent plus jusqu'à la fin du fondu
+        }
 
         Texture2D logo = reglages.logo != null ? reglages.logo : Resources.Load<Texture2D>("Logo");
         Font police = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        // L'écran de la chambre (visiteur) et celui du corridor (locataire).
-        for (int ecran = 0; ecran < 2; ecran++)
+        // L'écran de la chambre (visiteur) et celui du corridor (locataire). L'aperçu : un seul, dans la vue Game.
+        for (int ecran = 0; ecran < (apercu ? 1 : 2); ecran++)
         {
             var canvasObjet = new GameObject(ecran == 0 ? "Écran de la chambre" : "Écran du corridor");
             canvasObjet.transform.SetParent(transform, false);
@@ -162,6 +309,14 @@ public class EcranTitre : MonoBehaviour
 
             float taille = Mathf.Clamp(reglages.tailleGlobale, 0.3f, 1f);
 
+            // Le logo et le texte sont dans « Contenu », centré : il est réduit d'un coup pour tenir dans l'œillet.
+            var contenuObjet = new GameObject("Contenu", typeof(RectTransform));
+            contenuObjet.transform.SetParent(canvasObjet.transform, false);
+            var contenu = (RectTransform)contenuObjet.transform;
+            contenu.anchorMin = contenu.anchorMax = contenu.pivot = new Vector2(0.5f, 0.5f);
+            contenu.sizeDelta = new Vector2(1920f, 1080f);
+            contenu.anchoredPosition = Vector2.zero;
+
             // Le logo, au centre. Sur l'écran de fin, il est créé (pour mesurer sa largeur) mais caché :
             // le texte de fin a ainsi EXACTEMENT la même taille et la même largeur que celui de l'écran titre.
             float hauteur = 1080f * reglages.tailleLogo / 100f * taille;
@@ -169,7 +324,7 @@ public class EcranTitre : MonoBehaviour
             float demiLogo;      // du centre du logo au bas de ce qu'on voit
             if (logo != null)
             {
-                var image = CreerEnfant<RawImage>("Logo", canvasObjet.transform);
+                var image = CreerEnfant<RawImage>("Logo", contenu);
                 image.texture = logo;
                 image.raycastTarget = false;
                 float ratio = logo.height > 0 ? (float)logo.width / logo.height : 1f;
@@ -181,7 +336,7 @@ public class EcranTitre : MonoBehaviour
             else
             {
                 int taillePolice = Mathf.RoundToInt(hauteur * 0.45f);
-                var titre = CreerTexte("Logo (texte)", canvasObjet.transform, police, "LA PORTE", taillePolice, Color.white);
+                var titre = CreerTexte("Logo (texte)", contenu, police, "LA PORTE", taillePolice, Color.white);
                 titre.rectTransform.sizeDelta = new Vector2(1800f, hauteur);
                 logos[ecran] = titre.rectTransform;
                 largeurLogo = titre.preferredWidth > 1f ? Mathf.Min(titre.preferredWidth, 1800f) : taillePolice * 4.8f;
@@ -193,28 +348,60 @@ public class EcranTitre : MonoBehaviour
                 logos[ecran] = null;
             }
 
-            // Le petit texte : même taille de police sur l'écran titre et l'écran de fin, jamais plus large que le logo
-            // (il passe à la ligne). Écran titre : JUSTE SOUS le logo. Écran de fin : au milieu de l'écran.
+            // Le petit texte : même taille de police sur l'écran titre et l'écran de fin.
+            // Écran titre : JUSTE SOUS le logo. Écran de fin : au milieu de l'écran.
             int tailleTexte = Mathf.Max(8, Mathf.RoundToInt(reglages.tailleTexte * 2.2f * taille));
-            var texte = textes[ecran] = CreerTexte("Texte", canvasObjet.transform, police, reglages.texte,
+            var texte = textes[ecran] = CreerTexte("Texte", contenu, police, reglages.texte,
                                                    tailleTexte, reglages.couleurTexte);
+            texte.alignment = sansLogo ? TextAnchor.MiddleCenter : TextAnchor.UpperCenter;
             RectTransform zone = texte.rectTransform;
             zone.anchorMin = zone.anchorMax = new Vector2(0.5f, 0.5f);
-            float largeurTexte = Mathf.Max(300f, largeurLogo);
-            zone.sizeDelta = new Vector2(largeurTexte, 600f);
-            float hauteurTexte = Mathf.Clamp(texte.preferredHeight, tailleTexte, 600f);
+            float ecart = hauteur * 0.08f;   // entre le bas du logo et le texte (le logo grossit un peu en battant)
+
+            // L'œillet : un cercle au centre de l'écran. « Marge Oeillet » garde un vide le long du bord, ce qui reste
+            // est la place UTILE. Les lignes du texte font « Largeur Lignes » de cette place (il passe à la ligne).
+            float zoneOeillet = Mathf.Clamp(reglages.zoneOeillet, 0.2f, 1f);
+            float marge = Mathf.Clamp(reglages.margeOeillet, 0f, 0.35f);
+            float fractionLignes = Mathf.Clamp(reglages.largeurLignes, 0.3f, 1f);
+            bool avecOeillet = zoneOeillet < 1f;
+            float utile = 1080f * zoneOeillet * (1f - 2f * marge);
+            float lignesVoulues = avecOeillet ? Mathf.Max(80f, utile * fractionLignes)
+                                              : Mathf.Max(300f, 1920f * (1f - 2f * marge) * fractionLignes * taille);
+
+            // Tenir dans l'œillet : la diagonale du bloc (logo qui bat compris) ne dépasse pas la place utile.
+            // Si le bloc est trop grand, TOUT est réduit d'un coup. Les lignes sont alors refaites un peu plus
+            // longues pour qu'à l'écran, après la réduction, elles aient quand même la longueur voulue.
+            float battement = 1f + reglages.amplitude * 1.8f;   // le plus gros battement (avec un « coup »)
+            float reduction = 1f;
+            float hauteurTexte = tailleTexte;
+            for (int passe = 0; passe < 3; passe++)
+            {
+                float largeurTexte = lignesVoulues / reduction;
+                zone.sizeDelta = new Vector2(largeurTexte, 4000f);
+                hauteurTexte = Mathf.Max(texte.preferredHeight, tailleTexte);
+
+                float largeurBloc = Mathf.Min(Mathf.Max(texte.preferredWidth, 1f), largeurTexte);
+                float hauteurBloc = hauteurTexte;
+                if (!sansLogo)
+                {
+                    largeurBloc = Mathf.Max(largeurBloc, largeurLogo * battement);
+                    hauteurBloc += 2f * demiLogo * battement + ecart;
+                }
+                float diagonale = Mathf.Sqrt(largeurBloc * largeurBloc + hauteurBloc * hauteurBloc);
+                float nouvelle = avecOeillet ? Mathf.Min(1f, utile / Mathf.Max(1f, diagonale)) : 1f;
+                bool stable = Mathf.Abs(nouvelle - reduction) < 0.01f;
+                reduction = nouvelle;   // toujours mesurée sur la mise en page actuelle : le bloc tient forcément
+                if (stable) break;
+            }
+            zone.sizeDelta = new Vector2(zone.sizeDelta.x, hauteurTexte + tailleTexte);
 
             if (sansLogo)
             {
-                texte.alignment = TextAnchor.MiddleCenter;
                 zone.pivot = new Vector2(0.5f, 0.5f);
                 zone.anchoredPosition = Vector2.zero;
             }
             else
             {
-                float ecart = hauteur * 0.08f;   // entre le bas du logo et le texte (le logo grossit un peu en battant)
-                texte.alignment = TextAnchor.UpperCenter;
-
                 // Le logo et le texte forment un bloc, centré sur l'écran.
                 float bloc = 2f * demiLogo + ecart + hauteurTexte;
                 float yLogo = bloc * 0.5f - demiLogo;
@@ -223,6 +410,16 @@ public class EcranTitre : MonoBehaviour
                 zone.pivot = new Vector2(0.5f, 1f);
                 zone.anchoredPosition = new Vector2(0f, yLogo - demiLogo - ecart);
             }
+            contenu.localScale = new Vector3(reduction, reduction, 1f);
+        }
+
+        if (apercu)
+        {
+            // Dans la vue Game (Display 1), avec le cercle de l'œillet par-dessus : ce qui est hors du cercle est assombri.
+            canvases[0].targetDisplay = 0;
+            canvases[0].sortingOrder = 1500;
+            DessinerOeillet(canvases[0].transform, police);
+            return;
         }
 
         // Les aperçus du panneau debug : une copie EXACTE de chaque écran (même mise en page), dessinée dans l'aperçu.
@@ -234,8 +431,8 @@ public class EcranTitre : MonoBehaviour
             canvas.name = ecran == 0 ? "Aperçu de la chambre (panneau debug)" : "Aperçu du corridor (panneau debug)";
             canvases[copie] = canvas;
             groupes[copie] = canvas.GetComponent<CanvasGroup>();
-            textes[copie] = canvas.transform.Find("Texte").GetComponent<Text>();
-            if (logos[ecran] != null) logos[copie] = (RectTransform)canvas.transform.Find(logos[ecran].name);
+            textes[copie] = canvas.transform.Find("Contenu/Texte").GetComponent<Text>();
+            if (logos[ecran] != null) logos[copie] = (RectTransform)canvas.transform.Find("Contenu/" + logos[ecran].name);
             ActiverEcrans.MontrerDansApercu(canvas, ecran == 0 ? ActiverEcrans.Role.Chambre : ActiverEcrans.Role.Corridor);
         }
 
@@ -252,6 +449,8 @@ public class EcranTitre : MonoBehaviour
 
     void Update()
     {
+        if (apercu || reglages == null) return;   // l'aperçu de l'éditeur ne bouge pas
+
         // Le battement : la taille du logo suit le rythme d'un cœur.
         float periode = 60f / Mathf.Max(1f, reglages.battementsParMinute);
         float phase = Mathf.Repeat(Time.unscaledTime, periode) / periode;   // de 0 à 1, une fois par battement
@@ -293,6 +492,8 @@ public class EcranTitre : MonoBehaviour
     void OnDestroy()
     {
         ActiverEcrans.Change -= SuivreEcrans;
+        if (textureCercle != null) { if (Application.isPlaying) Destroy(textureCercle); else DestroyImmediate(textureCercle); }
+        if (apercu) return;   // l'aperçu n'a jamais mis le jeu en pause
 
         // Fin du fondu (la scène est entièrement visible) ou scène rechargée : les objets réagissent de nouveau.
         EstAffiche = false;
@@ -317,6 +518,58 @@ public class EcranTitre : MonoBehaviour
     {
         float d = (x - centre) / largeur;
         return Mathf.Exp(-d * d);
+    }
+
+    /// <summary>
+    /// Aperçu seulement : le cercle de l'œillet (« Zone Oeillet »). Hors du cercle, l'écran est assombri,
+    /// avec un trait rouge sur le bord. Tout ce qui est dans le cercle se verra à travers l'œillet.
+    /// </summary>
+    void DessinerOeillet(Transform canvas, Font police)
+    {
+        const float cote = 2400f;   // un carré plus grand que l'écran (1920 × 1080), centré
+        const int resolution = 512;
+        float rayon = 0.5f * 1080f * Mathf.Clamp(reglages.zoneOeillet, 0.2f, 1f) / cote * resolution;   // en pixels de la texture
+        float rayonUtile = rayon * (1f - 2f * Mathf.Clamp(reglages.margeOeillet, 0f, 0.35f));            // la marge (cercle pâle)
+        float centre = resolution * 0.5f;
+        float trait = 1.5f;
+        var bordUtile = new Color32(255, 60, 60, 80);
+
+        textureCercle = new Texture2D(resolution, resolution, TextureFormat.RGBA32, false)
+        {
+            name = "Cercle de l'œillet (aperçu)",
+            hideFlags = HideFlags.DontSave,
+            wrapMode = TextureWrapMode.Clamp,
+        };
+        var pixels = new Color32[resolution * resolution];
+        var dehors = new Color32(0, 0, 0, 170);
+        var bord = new Color32(255, 60, 60, 255);
+        var dedans = new Color32(0, 0, 0, 0);
+        for (int y = 0; y < resolution; y++)
+        {
+            for (int x = 0; x < resolution; x++)
+            {
+                float d = Mathf.Sqrt((x + 0.5f - centre) * (x + 0.5f - centre) + (y + 0.5f - centre) * (y + 0.5f - centre));
+                pixels[y * resolution + x] = Mathf.Abs(d - rayon) <= trait ? bord
+                                           : d > rayon ? dehors
+                                           : rayonUtile < rayon - 2f * trait && Mathf.Abs(d - rayonUtile) <= 0.8f ? bordUtile
+                                           : dedans;
+            }
+        }
+        textureCercle.SetPixels32(pixels);
+        textureCercle.Apply(false, true);
+
+        var cercle = CreerEnfant<RawImage>("Cercle de l'œillet (aperçu)", canvas);
+        cercle.texture = textureCercle;
+        cercle.raycastTarget = false;
+        cercle.rectTransform.sizeDelta = new Vector2(cote, cote);
+
+        var note = CreerTexte("Note (aperçu)", canvas, police,
+                              "APERÇU hors Play · cercle rouge = ce qu'on voit par l'œillet (Zone Oeillet) · cercle pâle = la marge (Marge Oeillet)",
+                              24, new Color(1f, 0.45f, 0.45f, 1f));
+        RectTransform zone = note.rectTransform;
+        zone.anchorMin = zone.anchorMax = zone.pivot = new Vector2(0.5f, 1f);
+        zone.sizeDelta = new Vector2(1800f, 60f);
+        zone.anchoredPosition = new Vector2(0f, -20f);
     }
 
     static T CreerEnfant<T>(string nom, Transform parent) where T : Component
@@ -347,4 +600,14 @@ public class EcranTitre : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
     }
+}
+
+/// <summary>Un script qui a un aperçu de l'écran titre (ou de fin) dans l'éditeur : EcranTitre le refait après un Play ou une recompilation.</summary>
+public interface IApercuEcranTitre
+{
+    /// <summary>Refait l'aperçu (ou le retire si ApercuVoulu est faux).</summary>
+    void RafraichirApercu();
+
+    /// <summary>true si la case de l'aperçu est cochée (et l'écran activé) : sinon, EcranTitre retire l'aperçu tout seul.</summary>
+    bool ApercuVoulu { get; }
 }

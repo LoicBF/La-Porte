@@ -86,6 +86,10 @@ public class JournauxQuiTombent : MonoBehaviour
     [Tooltip("Durée (secondes) du rebond.")]
     public float dureeRebond = 0.18f;
 
+    [Tooltip("Les journaux qui tombent grossissent un peu pendant la chute, pour mieux se voir sur la table.\n" +
+             "1 = même taille que sur l'étagère, 1,15 = 15 % plus grands. Ceux qui restent sur l'étagère ne changent pas.")]
+    [Range(1f, 2f)] public float agrandissement = 1.15f;
+
     [Header("Chiffres phosphorescents")]
     [Tooltip("La lumière de la pièce : les chiffres brillent quand elle est éteinte.\n" +
              "Vide = la LumiereInterrupteur « inversée » de la scène (Point Light (7)), trouvée toute seule.")]
@@ -125,6 +129,7 @@ public class JournauxQuiTombent : MonoBehaviour
     [HideInInspector] public Mesures[] mesures = new Mesures[0];
     bool[] tombe;
     bool prepare;
+    Vector3[] echellesDOrigine;   // la taille de chaque journal sur l'étagère
 
     // Cette partie : les journaux qui vont sur la table (ceux des têtes tombées dans l'ordre de chute, puis les leurres),
     // l'arrivée de chacun, et avec quelle tête il tombe (0 = la 1re).
@@ -187,20 +192,28 @@ public class JournauxQuiTombent : MonoBehaviour
     {
         if (!Preparer()) return;
         StopAllCoroutines();
+        enCours = 1;   // le lancement lui-même, jusqu'au départ du dernier journal
         StartCoroutine(LacherUnAUn());
     }
+
+    int enCours;   // le lancement + les journaux en train de tomber
+
+    /// <summary>Vrai tant que des journaux tombent encore (ex. : l'étape des indices attend que ce soit fini).</summary>
+    public bool EnTrainDeTomber => enCours > 0;
 
     /// <summary>On saute l'étape : les journaux (bons et leurres) sont mis tout de suite sur la table.</summary>
     public void PoserSurLaTable()
     {
         if (!Preparer()) return;
         StopAllCoroutines();
+        enCours = 0;
 
         for (int i = 0; i < aPoser.Length; i++)
         {
             if (!Valide(i)) continue;
             PoseFinale(aPoser[i], arrivees[place[i]], out Vector3 position, out Quaternion rotation);
             journaux[aPoser[i]].SetPositionAndRotation(position, rotation);
+            journaux[aPoser[i]].localScale = echellesDOrigine[aPoser[i]] * agrandissement;
             tombe[aPoser[i]] = true;
         }
     }
@@ -233,10 +246,12 @@ public class JournauxQuiTombent : MonoBehaviour
 
                 tombe[aPoser[i]] = true;
                 float retard = avecLeurres ? Random.Range(0f, Mathf.Max(ecartDansLaPaire, 0f)) : 0f;
+                enCours++;
                 StartCoroutine(Tomber(journaux[aPoser[i]], aPoser[i], arrivees[place[i]], retard));
             }
             yield return new WaitForSeconds(entre);
         }
+        enCours--;   // le lancement est fini (les journaux encore en l'air comptent toujours)
     }
 
     IEnumerator Tomber(Transform journal, int index, Transform arrivee, float retard)
@@ -265,17 +280,22 @@ public class JournauxQuiTombent : MonoBehaviour
         }
 
         // 2. Il tombe (parabole) en se mettant à plat, couverture en haut.
+        //    Il grossit un peu en même temps (« agrandissement »), pour arriver plus grand sur la table.
         float hauteurChute = Mathf.Max(sortie.y - positionFinale.y, 0.01f);
         float g = Mathf.Max(gravite, 0.1f);
         float duree = (elan + Mathf.Sqrt(elan * elan + 2f * g * hauteurChute)) / g;
+        Vector3 echelleDepart = echellesDOrigine[index];
+        Vector3 echelleFinale = echelleDepart * agrandissement;
         for (float t = 0f; t < duree; t += Time.deltaTime)
         {
             float k = t / duree;
             Vector3 p = Vector3.Lerp(sortie, positionFinale, k);
             p.y = sortie.y + elan * t - 0.5f * g * t * t;
             journal.SetPositionAndRotation(p, Quaternion.Slerp(rotationSortie, rotationFinale, 1f - (1f - k) * (1f - k)));
+            journal.localScale = Vector3.Lerp(echelleDepart, echelleFinale, Mathf.SmoothStep(0f, 1f, k));
             yield return null;
         }
+        journal.localScale = echelleFinale;
 
         // 3. Petit rebond sur la table.
         for (float t = 0f; t < dureeRebond && rebond > 0f; t += Time.deltaTime)
@@ -287,14 +307,16 @@ public class JournauxQuiTombent : MonoBehaviour
             yield return null;
         }
         journal.SetPositionAndRotation(positionFinale, rotationFinale);
+        enCours = Mathf.Max(0, enCours - 1);
     }
 
     /// <summary>La position et la rotation du journal posé à plat sur cette arrivée, couverture en haut.</summary>
     void PoseFinale(int index, Transform arrivee, out Vector3 position, out Quaternion rotation)
     {
+        // Les mesures sont celles de l'étagère : on les grossit comme le journal (« agrandissement »).
         Mesures m = mesures[index];
         rotation = RotationAPlat(m, arrivee);
-        position = arrivee.position + arrivee.up * (m.epaisseur / 2f) - rotation * m.versLeCentre;
+        position = arrivee.position + arrivee.up * (m.epaisseur * agrandissement / 2f) - rotation * (m.versLeCentre * agrandissement);
     }
 
     static Quaternion RotationAPlat(Mesures m, Transform arrivee)
@@ -323,6 +345,8 @@ public class JournauxQuiTombent : MonoBehaviour
         }
         prepare = true;
         tombe = new bool[journaux.Length];
+        echellesDOrigine = new Vector3[journaux.Length];
+        for (int i = 0; i < journaux.Length; i++) echellesDOrigine[i] = journaux[i] != null ? journaux[i].localScale : Vector3.one;
 
         // Normalement déjà mesurés dans l'éditeur; sinon (maillage lisible) on mesure maintenant.
         if (mesures == null || mesures.Length != journaux.Length) MesurerLesJournaux();

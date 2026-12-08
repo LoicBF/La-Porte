@@ -11,19 +11,14 @@ using UnityEngine;
 /// Réussie quand les couleurs sont sélectionnées dans le bon ordre (ReglagesJeu → ordreCouleurs,
 /// tiré au hasard à chaque partie si « Couleurs Au Hasard » est coché).
 /// Une mauvaise couleur → la lampe clignote 3 fois et on recommence la combinaison du début.
+/// La guirlande (optionnelle) montre la progression : chaque bonne couleur s'allume sur ses ampoules.
 /// </summary>
 public class EtapeEnigmeCouleurs : Etape
 {
     public LampeSurPied lampe;
 
-    [Header("Indice : montrer qu'on peut cogner pour changer la lampe")]
-    [Tooltip("Décocher pour ne jamais faire l'indice (la lampe ne tremble plus toute seule).")]
-    public bool indiceActif = true;
-
-    [Tooltip("Personne n'a cogné ni sonné depuis ce temps (secondes) → la lampe s'anime pour attirer l'œil\n" +
-             "(allumée ou éteinte). Elle recommence tant que personne n'a cogné.\n" +
-             "Dès le premier coup de heurtoir, l'indice s'arrête pour toute l'étape (le visiteur a compris). 0 = jamais.")]
-    public float secondesAvantIndice = 6f;
+    [Tooltip("Optionnel : la guirlande où chaque bonne couleur s'allume, dans l'ordre. Vide = trouvée toute seule s'il y en a une.")]
+    public Guirlande guirlande;
 
     [Header("Après l'énigme")]
     [Tooltip("Une fois la combinaison réussie (ou l'étape sautée), la lampe prend cette couleur et la GARDE :\n" +
@@ -40,8 +35,6 @@ public class EtapeEnigmeCouleurs : Etape
     public AudioSource sonReussite;
 
     int progression;             // combien de bonnes couleurs ont été sélectionnées de suite
-    float heureDerniereAction;   // dernier coup de heurtoir ou de sonnette (ou dernier indice)
-    bool aDejaCogne;             // true après le 1er coup de heurtoir de l'étape : plus besoin d'indice
 
 
     void Awake()
@@ -54,36 +47,18 @@ public class EtapeEnigmeCouleurs : Etape
             if (lampe != null) Debug.LogWarning($"[{Nom}] Champ « Lampe » vide : « {lampe.name} » trouvée automatiquement. Pensez à la rebrancher dans la scène.");
             else Debug.LogError($"[{Nom}] Aucune LampeSurPied dans la scène : l'énigme des couleurs ne peut pas fonctionner.");
         }
+
+        if (guirlande == null) guirlande = FindAnyObjectByType<Guirlande>();   // optionnelle : pas d'erreur s'il n'y en a pas
     }
 
     protected override void Entrer()
     {
         progression = 0;
-        heureDerniereAction = Time.time;
-        aDejaCogne = false;
-    }
-
-    void Update()   // seulement pendant cette étape (le gestionnaire désactive les autres)
-    {
-        if (!indiceActif || lampe == null || secondesAvantIndice <= 0f || aDejaCogne) return;
-
-        if (Time.time - heureDerniereAction >= secondesAvantIndice)
-        {
-            lampe.JouerAnimation();
-            heureDerniereAction = Time.time;
-        }
-    }
-
-    public override void QuandHeurtoir()
-    {
-        heureDerniereAction = Time.time;
-        aDejaCogne = true;   // le visiteur sait qu'il peut cogner : l'indice ne rejoue plus
+        if (guirlande != null) guirlande.Eteindre(true);
     }
 
     public override void QuandSonnette()
     {
-        heureDerniereAction = Time.time;
-
         if (lampe == null) return;        // erreur déjà signalée (et affichée dans le panneau F1)
         if (!lampe.EstAllumee) return;   // condition du document : la lampe doit être allumée
 
@@ -99,11 +74,13 @@ public class EtapeEnigmeCouleurs : Etape
         if (lampe.IndexCouleur == couleurAttendue)
         {
             progression++;
+            if (guirlande != null) guirlande.Allumer(progression - 1, ordre.Length, ReglagesJeu.Instance.Couleur(couleurAttendue));
 
             if (progression >= ordre.Length)
             {
                 JouerSon(sonReussite);
                 lampe.Clignoter(4, 0.1f);
+                if (guirlande != null) guirlande.Reussite(4, 0.1f);   // clignote avec la lampe, puis s'éteint
                 FixerLaCouleur();
                 Terminer();
             }
@@ -119,6 +96,7 @@ public class EtapeEnigmeCouleurs : Etape
             progression = 0;
             JouerSon(perdSaProgression && sonMauvaiseCombinaison != null ? sonMauvaiseCombinaison : sonMauvaiseCouleur);
             lampe.Clignoter(3, 0.1f);
+            if (guirlande != null) guirlande.Erreur(3, 0.1f);   // les couleurs déjà allumées clignotent puis s'éteignent
         }
     }
 
@@ -126,6 +104,7 @@ public class EtapeEnigmeCouleurs : Etape
     public override void AppliquerEtatFinal()
     {
         FixerLaCouleur();
+        if (guirlande != null) guirlande.Eteindre(true);   // après l'énigme, la guirlande reste éteinte
     }
 
     void FixerLaCouleur()
@@ -142,6 +121,7 @@ public class EtapeEnigmeCouleurs : Etape
 
         return $"Progression : {progression} / {reglages.ordreCouleurs.Length}\n" +
                $"Solution : {reglages.TexteOrdreCouleurs()}\n" +
-               $"Lampe : {etatLampe}, couleur affichée : {reglages.NomCouleur(lampe.IndexCouleur)}";
+               $"Lampe : {etatLampe}, couleur affichée : {reglages.NomCouleur(lampe.IndexCouleur)}" +
+               (guirlande != null ? $"\nGuirlande : {guirlande.NombreAmpoules} ampoules" : "");
     }
 }

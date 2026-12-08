@@ -61,14 +61,7 @@ public static class EtincellesLaPorte
 
         ParticleSystem particules = objet.AddComponent<ParticleSystem>();
         ReglerParticules(particules);
-
-        ParticleSystemRenderer rendu = objet.GetComponent<ParticleSystemRenderer>();
-        rendu.renderMode = ParticleSystemRenderMode.Stretch;   // des traits, comme de vraies étincelles
-        rendu.lengthScale = 4f;
-        rendu.velocityScale = 0f;
-        rendu.sharedMaterial = Materiau();
-        rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        rendu.receiveShadows = false;
+        ReglerRendu(objet.GetComponent<ParticleSystemRenderer>());
 
         objet.AddComponent<EtincellesPrise>();
 
@@ -84,7 +77,64 @@ public static class EtincellesLaPorte
     }
 
 
+    /// <summary>
+    /// Menu « La Porte → Rendre les étincelles plus visibles ».
+    /// Garde l'objet où il est (ex. sur le dessus de la lampe), le tourne pour que la gerbe parte vers le HAUT,
+    /// et applique les réglages ci-dessous (étincelles plus grosses, plus nombreuses, plus écartées). Annulable avec Ctrl+Z.
+    /// </summary>
+    [MenuItem("La Porte/Rendre les étincelles plus visibles")]
+    static void RendrePlusVisibles()
+    {
+        EtincellesPrise etincelles = Object.FindFirstObjectByType<EtincellesPrise>(FindObjectsInactive.Include);
+        if (etincelles == null)
+        {
+            EditorUtility.DisplayDialog("La Porte", "Pas d'étincelles (EtincellesPrise) dans la scène. Lancez d'abord « Ajouter les étincelles à la prise ».", "OK");
+            return;
+        }
+
+        ParticleSystem particules = etincelles.GetComponent<ParticleSystem>();
+        ParticleSystemRenderer rendu = etincelles.GetComponent<ParticleSystemRenderer>();
+
+        Undo.SetCurrentGroupName("Étincelles plus visibles");
+        int groupeUndo = Undo.GetCurrentGroup();
+        // Plus l'enfant de « Outlet » (ni d'aucun autre objet) : à la racine de la scène, au même endroit dans le monde.
+        string ancienParent = etincelles.transform.parent != null ? etincelles.transform.parent.name : null;
+        if (ancienParent != null) Undo.SetTransformParent(etincelles.transform, null, "Étincelles plus visibles");
+
+        Undo.RecordObject(etincelles.transform, "Étincelles plus visibles");
+        Undo.RecordObject(particules, "Étincelles plus visibles");
+        Undo.RecordObject(rendu, "Étincelles plus visibles");
+
+        // La gerbe sort par l'axe bleu de l'objet : on le pointe vers le haut, sans toucher à sa position.
+        etincelles.transform.rotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+        etincelles.transform.localScale = Vector3.one;
+        ReglerParticules(particules);
+        ReglerRendu(rendu);
+
+        EditorUtility.SetDirty(particules);
+        EditorUtility.SetDirty(rendu);
+        Undo.CollapseUndoOperations(groupeUndo);
+        EditorSceneManager.MarkSceneDirty(etincelles.gameObject.scene);
+        Selection.activeGameObject = etincelles.gameObject;
+
+        Debug.Log($"[Étincelles] ✔ « {etincelles.name} » réglées (gerbe en cône qui monte haut), à la même place" +
+                  (ancienParent != null ? $", sorties de « {ancienParent} » (maintenant à la racine de la scène)" : "") + ". " +
+                  "Testez avec S en Play, lampe éteinte, puis Ctrl+S.", etincelles);
+    }
+
+
     // ---------- Réglages ----------
+
+    static void ReglerRendu(ParticleSystemRenderer rendu)
+    {
+        rendu.renderMode = ParticleSystemRenderMode.Stretch;   // des traits, comme de vraies étincelles
+        rendu.lengthScale = 4f;
+        rendu.velocityScale = 0f;
+        if (rendu.sharedMaterial == null || rendu.sharedMaterial.name.StartsWith("Default")) rendu.sharedMaterial = Materiau();
+        rendu.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        rendu.receiveShadows = false;
+        rendu.maxParticleSize = 1f;   // pas réduites quand elles sont proches de la caméra
+    }
 
     static void ReglerParticules(ParticleSystem particules)
     {
@@ -94,22 +144,27 @@ public static class EtincellesLaPorte
         principal.duration = 0.3f;
         principal.loop = false;
         principal.playOnAwake = false;
-        principal.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.35f);
-        principal.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
-        principal.startSize = new ParticleSystem.MinMaxCurve(0.008f, 0.02f);
+        // Elles montent de 30 à 70 cm environ au-dessus du point de départ, puis retombent.
+        principal.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);   // le temps de monter, puis de commencer à retomber
+        principal.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 3.5f);      // plus vite = elles montent plus haut
+        principal.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.05f);    // assez grosses pour l'écran PSX
         principal.startColor = new ParticleSystem.MinMaxGradient(Color.white, new Color(1f, 0.85f, 0.4f));
-        principal.gravityModifier = 1f;
+        principal.gravityModifier = 0.8f;
         principal.simulationSpace = ParticleSystemSimulationSpace.World;
-        principal.maxParticles = 60;
+        principal.maxParticles = 120;
 
         ParticleSystem.EmissionModule emission = particules.emission;
         emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 12, 20) });   // une seule gerbe de 12 à 20 étincelles
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 20, 30) });   // une seule gerbe de 20 à 30 étincelles
 
         ParticleSystem.ShapeModule forme = particules.shape;
-        forme.shapeType = ParticleSystemShapeType.Cone;   // sort vers l'avant de l'objet (son axe bleu)
-        forme.angle = 35f;
-        forme.radius = 0.01f;
+        // Comme la lumière qui sort de l'abat-jour : elles partent d'un cercle (l'ouverture du haut)
+        // et s'ouvrent vers le haut en cône, vers l'avant de l'objet (son axe bleu).
+        forme.shapeType = ParticleSystemShapeType.Cone;
+        forme.angle = 18f;   // 25° les envoyait trop loin sur les côtés (x et z)
+        forme.radius = 0.08f;
+        forme.radiusThickness = 0f;   // seulement le bord du cercle, comme le bord de l'abat-jour
+        forme.arc = 360f;
 
         Gradient couleurs = new Gradient();
         couleurs.SetKeys(
