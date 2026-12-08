@@ -160,7 +160,7 @@ public class LueurDansLeNoir : MonoBehaviour
 
             total += lumiere.intensity * lumiere.color.maxColorComponent * attenuation;
         }
-        return total;
+        return total * Coupure.ForceLumieres;   // coupure de courant du monstre : moins de lumière, il brille
     }
 
     void OnDisable()

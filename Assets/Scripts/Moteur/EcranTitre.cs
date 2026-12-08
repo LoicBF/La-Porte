@@ -14,8 +14,9 @@ using UnityEngine.UI;
 /// Tant qu'il existe (fondu compris), les capteurs sont EN PAUSE (Capteurs.EnPause) : rien ne change dans le décor
 /// et aucun son d'objet ne joue. Les joueurs découvrent donc la scène dans son état de départ.
 ///
-/// Il n'est jamais sur l'écran debug (l'iPad). Si on change les écrans pendant qu'il est affiché (Ctrl+X, Ctrl+D, Ctrl+0),
-/// il suit tout seul.
+/// Il n'est jamais sur l'écran debug (l'iPad) lui-même, mais une copie exacte est dessinée dans les aperçus du panneau
+/// (ActiverEcrans.MontrerDansApercu) : on y voit ce que les joueurs voient. Si on change les écrans pendant qu'il est
+/// affiché (Ctrl+X, Ctrl+D, Ctrl+0), il suit tout seul.
 /// </summary>
 public class EcranTitre : MonoBehaviour
 {
@@ -62,10 +63,11 @@ public class EcranTitre : MonoBehaviour
 
     Reglages reglages;
     bool sansLogo;          // écran de fin : seulement le texte, au milieu
-    readonly Canvas[] canvases = new Canvas[2];   // 0 = chambre, 1 = corridor
-    readonly CanvasGroup[] groupes = new CanvasGroup[2];
-    readonly RectTransform[] logos = new RectTransform[2];
-    readonly Text[] textes = new Text[2];
+    // 0 = écran de la chambre, 1 = écran du corridor, 2 et 3 = leurs copies dans les aperçus du panneau debug.
+    readonly Canvas[] canvases = new Canvas[4];
+    readonly CanvasGroup[] groupes = new CanvasGroup[4];
+    readonly RectTransform[] logos = new RectTransform[4];
+    readonly Text[] textes = new Text[4];
 
     float coup;             // petit battement en plus quand un des deux joueurs fait sa part (0 à 1)
     float debutFondu = -1f;
@@ -106,7 +108,7 @@ public class EcranTitre : MonoBehaviour
         coup = 1f;
     }
 
-    /// <summary>Change le petit texte sur les deux écrans (ex. « Mettez l'interrupteur vers le haut »).</summary>
+    /// <summary>Change le petit texte sur les deux écrans et leurs aperçus (ex. « Mettez l'interrupteur vers le haut »).</summary>
     public void ChangerTexte(string nouveau)
     {
         foreach (Text texte in textes)
@@ -223,6 +225,20 @@ public class EcranTitre : MonoBehaviour
             }
         }
 
+        // Les aperçus du panneau debug : une copie EXACTE de chaque écran (même mise en page), dessinée dans l'aperçu.
+        // Le battement, les fondus et les changements de texte s'appliquent aux copies comme aux écrans.
+        for (int ecran = 0; ecran < 2; ecran++)
+        {
+            int copie = ecran + 2;
+            Canvas canvas = Instantiate(canvases[ecran], transform);
+            canvas.name = ecran == 0 ? "Aperçu de la chambre (panneau debug)" : "Aperçu du corridor (panneau debug)";
+            canvases[copie] = canvas;
+            groupes[copie] = canvas.GetComponent<CanvasGroup>();
+            textes[copie] = canvas.transform.Find("Texte").GetComponent<Text>();
+            if (logos[ecran] != null) logos[copie] = (RectTransform)canvas.transform.Find(logos[ecran].name);
+            ActiverEcrans.MontrerDansApercu(canvas, ecran == 0 ? ActiverEcrans.Role.Chambre : ActiverEcrans.Role.Corridor);
+        }
+
         SuivreEcrans();
         ActiverEcrans.Change += SuivreEcrans;
     }
@@ -253,7 +269,10 @@ public class EcranTitre : MonoBehaviour
         {
             float t = Mathf.Clamp01((Time.unscaledTime - debutApparition) / Mathf.Max(0.01f, reglages.dureeFondu));
             float alpha = Mathf.SmoothStep(0f, 1f, t);
-            foreach (CanvasGroup groupe in groupes) groupe.alpha = alpha;
+            foreach (CanvasGroup groupe in groupes)
+            {
+                if (groupe != null) groupe.alpha = alpha;
+            }
             if (t >= 1f) debutApparition = -1f;
         }
 
@@ -262,7 +281,10 @@ public class EcranTitre : MonoBehaviour
         {
             float t = Mathf.Clamp01((Time.unscaledTime - debutFondu) / Mathf.Max(0.01f, reglages.dureeFondu));
             float alpha = 1f - Mathf.SmoothStep(0f, 1f, t);
-            foreach (CanvasGroup groupe in groupes) groupe.alpha = alpha;
+            foreach (CanvasGroup groupe in groupes)
+            {
+                if (groupe != null) groupe.alpha = alpha;
+            }
 
             if (t >= 1f) Destroy(gameObject);
         }

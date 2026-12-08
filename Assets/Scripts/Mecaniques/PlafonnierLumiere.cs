@@ -93,6 +93,7 @@ public class PlafonnierLumiere : MonoBehaviour
     {
         bool allumee = lumiere.isActiveAndEnabled;
         float force = allumee ? Mathf.Clamp01(lumiere.intensity / Mathf.Max(intensiteReference, 0.01f)) : 0f;
+        force *= Coupure.ForceLumieres;   // coupure de courant du monstre : le plafonnier s'éteint avec sa lumière
         Color couleur = CouleurDuPlafonnier(lumiere.color);
 
         for (int k = 0; k < rendus.Count; k++)

@@ -163,16 +163,18 @@ Le monstre de Loïc (`Assets/Model/Monstre.fbx`) joue sur les deux écrans en m�
 
 | Moment | Ce qui se passe |
 |---|---|
-| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). Les lumières **clignotent et s'éteignent** (écrans noirs). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est juste devant la porte (tout près de l'œilleton) puis repart au fond du corridor (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
+| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). Les lumières **clignotent et s'éteignent** (les vraies lumières de la scène : voir « La coupure de courant » plus bas). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est juste devant la porte (tout près de l'œilleton) puis repart au fond du corridor (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
 | **Avancées** | Ensuite, **toutes les 30 s**, il avance d'un cran (4 avancées) : 1. il réapparaît au fond du corridor; 2. il s'approche; 3. il sort au coin du corridor avec son os, et dans la chambre sa tête passe par la porte (`Piece_Etape3`); 4. il est juste devant l'œilleton, et sa tête reste dans la porte de la chambre |
 | **La clé** (après l'énigme des couleurs) | Au début de l'étape « 2 - Indices », **avant** que les têtes et les journaux tombent : il passe le bras par la porte de la chambre et prend **la clé de la scène** (`Couloir/Key`, sur la table encore vide), puis repart avec elle (`Cles_Table`, son `cle-prendre`). Sa propre clé (celle du FBX de Loïc) est toujours cachée. Sa tête n'apparaît dans la porte de la chambre (avancées 3 et 4) qu'**après** : si les joueurs sont lents, elle arrive juste après la prise de la clé. Le menu a placé la clé là où sa main se referme (la clé suit l'os de sa main) |
 | **Victoire** (bon code avant la fin) | Les lumières clignotent et s'éteignent **3 s**; elles se rallument : **le monstre a disparu**. Puis la fin habituelle (têtes, clé, concierge) |
 | **Temps fini** (30 s après la 4e avancée = 2 min) | Les lumières **clignotent et s'éteignent, et ne se rallument pas**. **3 s** plus tard, dans le noir : **jumpscare** sur les deux écrans (le monstre surgit dans une boîte noire, son `jumpscare`, les deux enceintes), puis l'expérience recommence au début |
 
+**La coupure de courant** (intro, victoire, temps fini, marqueurs `evt_lumiere` de Loïc) se passe **dans la scène** (`Coupure`, créé tout seul) : toutes les lumières (Light) clignotent et s'éteignent pour vrai, les plafonniers, l'ampoule de la lampe et celle du ventilateur aussi. L'horloge de la chambre reste allumée, et le tableau phosphorescent se met à briller dans le noir. Les **aperçus du panneau debug** montrent donc la même chose que les écrans des joueurs, **jumpscare compris** (ils suivent les caméras du jumpscare quand elles remplacent celles des joueurs). Les lumières sont baissées seulement au moment du rendu : dans l'Inspector, leur *Intensity* ne bouge pas pendant une coupure.
+
 **L'intro ne joue qu'au début de l'expérience** (après l'écran titre). Quand l'opérateur change d'étape :
 
 - **Ctrl + N** (étape suivante) : rien ne change pour le monstre (la scène n'est pas rechargée).
-- **Liste des étapes, Ctrl + P, Ctrl + E** (la scène est rechargée) : **pas d'intro, pas de coupure**. Le monstre **reprend où il en était** : même avancée, même temps restant, clé prise ou pas, porte de la chambre ouverte.
+- **Liste des étapes, Ctrl + P, Ctrl + E** (la scène est rechargée) : **pas d'intro, pas de coupure**. Le monstre **reprend où il en était** : même avancée, même temps restant, clé prise ou pas, porte de la chambre dans le même état (fermée, ouverte pour sa main ou pour sa tête).
 - Pas de progression à reprendre (ex. : on saute de l'écran titre directement à l'étape 2) : il commence directement ses avancées (avancée 1, 2 minutes), sans intro.
 - **Ctrl + R**, la fin de l'expérience et le jumpscare recommencent tout, intro comprise.
 - Sauter directement à l'étape 4 avec la liste : pas de monstre (la fin habituelle).
@@ -220,7 +222,19 @@ On peut aussi **déplacer les marqueurs de Loïc** dans l'import (les events `Ma
 
 **Le jumpscare** est dans `Monstre → Jumpscare (boîte noire)`, loin du décor (X = −20) : la boîte noire de Loïc (6 × 4 × 6 m, avec un plancher qui cache ses jambes), une lumière Spot derrière la caméra (*Intensity* à régler), et deux caméras (une par écran, 90° comme dans le fichier de Loïc). Elles remplacent les caméras des joueurs seulement pendant le jumpscare.
 
-**La porte de la chambre** (`Door` du modèle Couloir) s'ouvre pendant le noir de l'intro, vers l'intérieur (`PorteQuiSouvre` sur `Monstre` : la charnière est le cercle jaune). Le monstre sort par là, puis y passe le bras et la tête. La scène est rechargée au recommencement : elle redevient fermée.
+**La porte de la chambre** (`Door` du modèle Couloir, `PorteQuiSouvre` sur `Monstre` : la charnière est le cercle jaune) :
+
+| Moment | La porte | Event « Porte » (texte) |
+|---|---|---|
+| Noir de l'intro | s'ouvre en grand d'un coup | — |
+| Il sort par la porte (`Debut_Piece`) | se ferme derrière lui | `fermer` |
+| La clé (`Cles_Table`) | s'ouvre en grand pour son bras (95°), puis se referme | `ouvrir`, puis `fermer` |
+| Avancée 3, sa main (`Piece_Etape3`) | s'entrouvre (25°) | `ouvrir` |
+| Avancée 4, sa tête (`Piece_Etape4`) | s'ouvre un peu plus (45°) | `ouvrir` |
+
+Les moments exacts viennent des **Animation Events** : `Monstre.fbx` → Inspector → onglet *Animation* → choisir l'animation → *Events* → placer la barre de temps → **Add Event** → *Function* : `Porte`, *String* : le texte → **Apply**. Le menu « Brancher le monstre » les garde (il ne refait que les events `Marqueur`). `ouvrir` va à l'angle prévu pour l'animation (clé, main ou tête). Sans event, la porte bouge quand même : elle s'ouvre au début de l'animation (en 0,3 s, avant que le monstre arrive), et se ferme à la fin. Angles et vitesses : *Angle Cle*, *Angle Main*, *Angle Tete*, *Secondes Ouverture*, *Secondes Fermeture* sur `PorteQuiSouvre`. Si le monstre passe dans la porte : agrandir l'angle de ce moment.
+
+**La lumière de l'autre pièce** (`Chambre door light`, trouvée par son nom, ou glissée dans *Lumiere Autre Piece*) : éteinte quand la porte est fermée (HauntedPSX n'a pas d'ombres : sinon elle éclairerait la chambre à travers la porte), et en mode couleurs. Elle suit aussi les coupures de courant. La scène est rechargée au recommencement : la porte redevient fermée.
 
 **Nouvelle livraison de Loïc** : remplacer `Assets/Model/Monstre.fbx` et `Assets/Model/Monstre_animations.json` (ses fichiers, **sans les modifier**), puis menu **La Porte → Brancher le monstre** et Ctrl+S. Le menu règle l'import à partir du JSON (une animation par action de Blender, les boucles, les marqueurs → sons), refait `Assets/Animation/Monstre/Monstre.controller`, et crée ce qui manque dans la scène sans rien déplacer; les réglages de `MonstreDirecteur` sont gardés, comme les Animation Events **`Pas`** ajoutés à la main dans l'import et les marqueurs de Loïc déplacés à la main. Si Loïc change le rythme d'une animation, revérifier ses pas. Ses marqueurs `son_xxx` jouent le fichier `xxx` de `Assets/Audio` (ex. `son_jumpscare` → `jumpscare`), `evt_lumiere` fait clignoter les lumières. **Sa texture** : `Assets/Textures/Monstre.png` (pas encore livrée : le monstre est gris), puis refaire le menu. Le kit de Loïc (règles, scripts d'export) : `La Porte/Models/Monstre_Instructions`.
 
@@ -462,7 +476,7 @@ macOS numérote les écrans lui-même : l'écran principal (celui avec la barre 
 
 **Moins de 3 écrans** (ex. : l'iPad n'est pas connecté) : pas d'écran debug; le panneau revient sur l'écran de la chambre avec Ctrl + O (ou F1), comme avant. Le choix retenu pour l'iPad est gardé pour la prochaine fois.
 
-**Les aperçus** (Ctrl + A, ou le bouton dans le panneau) : deux petites caméras copient la `Room Camera` et la `Corridor Camera` et affichent ce que voient les joueurs dans le panneau (l'écran debug, et l'écran de la chambre quand le panneau y est ouvert avec Ctrl + O). Elles font travailler l'ordi un peu plus : les couper (Ctrl + A) si le jeu ralentit. Leur taille se règle sur `Jeu → ActiverEcrans → Taille Apercus`. Le choix (oui / non) est retenu.
+**Les aperçus** (Ctrl + A, ou le bouton dans le panneau) : deux petites caméras copient la `Room Camera` et la `Corridor Camera` et affichent ce que voient les joueurs dans le panneau (l'écran debug, et l'écran de la chambre quand le panneau y est ouvert avec Ctrl + O). Elles font travailler l'ordi un peu plus : les couper (Ctrl + A) si le jeu ralentit. Chaque aperçu prend la forme de l'écran de son joueur (16:9, 16:10, 4:3...), avec des bandes noires dans le panneau si besoin : même cadrage que sur l'écran. Leur taille maximum se règle sur `Jeu → ActiverEcrans → Taille Apercus`. Le choix (oui / non) est retenu. Ils montrent **exactement** ce que les joueurs voient : la caméra du jumpscare quand elle prend l'écran, l'écran titre, l'écran de fin et les étiquettes de Ctrl + I (une copie de chaque est dessinée dans l'aperçu).
 
 > **Si un écran reste noir ou qu'une fenêtre passe derrière les autres :** dans Réglages Système → Bureau et Dock, vérifier que « Les écrans disposent de Spaces distincts » est coché, puis relancer le build.
 

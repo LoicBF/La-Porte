@@ -7,6 +7,7 @@ using UnityEngine;
 ///  - Inversé : interrupteur fermé = lumière allumée (donc allumée au début, éteinte quand on lève l'interrupteur).
 ///
 /// L'ampoule (le matériau émissif) s'allume et s'éteint avec la lumière, en fondu (pas d'un coup).
+/// Elle suit aussi les coupures de courant du monstre (Coupure) : elle clignote et s'éteint avec la lumière.
 ///
 /// PENDANT l'étape des têtes seulement (ToutAllumer) : la lumière se rallume et reste allumée peu importe
 /// l'interrupteur, pour qu'on voie les journaux tomber dans la pièce. En quittant l'étape (SuivreInterrupteur),
@@ -34,6 +35,7 @@ public class LumiereInterrupteur : MonoBehaviour
     float intensiteNormale;
     float niveau;   // 0 = éteinte, 1 = allumée; glisse vers ce que l'interrupteur demande
     bool toutAllume;   // vrai pendant l'étape des têtes
+    float coupureAffichee = 1f;   // Coupure.ForceLumieres au dernier Appliquer() : l'ampoule suit les coupures de courant
 
     /// <summary>0 = éteinte, 1 = allumée (avec le fondu). Ex. : les chiffres phosphorescents brillent quand elle est éteinte.</summary>
     public float Niveau => Mathf.SmoothStep(0f, 1f, niveau);
@@ -78,6 +80,13 @@ public class LumiereInterrupteur : MonoBehaviour
         Appliquer();
     }
 
+    void LateUpdate()
+    {
+        // Coupure de courant du monstre : la vraie lumière est baissée au moment du rendu (Coupure), l'ampoule suit.
+        // Dans LateUpdate : la coupure change dans une coroutine, APRÈS les Update (sinon une image en retard).
+        if (!Mathf.Approximately(Coupure.ForceLumieres, coupureAffichee)) Appliquer();
+    }
+
     float Cible()
     {
         if (toutAllume) return 1f;
@@ -92,7 +101,9 @@ public class LumiereInterrupteur : MonoBehaviour
         lumiere.intensity = intensiteNormale * force;
         lumiere.enabled = force > 0f;
 
-        if (force > 0f) partieEmissive.AllumerAvecForce(force);
+        coupureAffichee = Coupure.ForceLumieres;
+        float lueur = force * coupureAffichee;
+        if (lueur > 0f) partieEmissive.AllumerAvecForce(lueur);
         else partieEmissive.Eteindre();
     }
 }

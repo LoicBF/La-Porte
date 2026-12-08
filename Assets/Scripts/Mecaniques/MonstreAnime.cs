@@ -14,6 +14,8 @@ using UnityEngine;
 ///       evt_lumiere  → les lumières clignotent un instant
 ///   - Les pas : des Animation Events « Pas » placés à la main dans l'import de Monstre.fbx (comme pour le concierge).
 ///     Ils appellent SonsDePas.Pas() (sur ce même objet) : un pas dans la pièce de ce monstre.
+///   - La porte de la chambre : des Animation Events « Porte » placés à la main dans l'import (texte : ouvrir ou
+///     fermer). Le menu « Brancher le monstre » les garde (il ne refait que les « Marqueur »).
 ///
 /// C'est MonstreDirecteur qui décide quoi jouer et quand.
 /// </summary>
@@ -149,6 +151,18 @@ public class MonstreAnime : MonoBehaviour
     /// <summary>Vrai si cette animation existe dans le contrôleur du monstre.</summary>
     public bool Existe(string clip) => Trouver(clip) != null;
 
+    /// <summary>Vrai si cette animation a au moins un Animation Event qui appelle « fonction » (ex. « Porte »).</summary>
+    public bool AUnEvent(string clip, string fonction)
+    {
+        AnimationClip trouve = Trouver(clip);
+        if (trouve == null) return false;
+        foreach (AnimationEvent evenement in trouve.events)
+        {
+            if (evenement.functionName == fonction) return true;
+        }
+        return false;
+    }
+
 
     // ---------- Appelé par les Animation Events (les marqueurs de Loïc) ----------
 
@@ -176,6 +190,17 @@ public class MonstreAnime : MonoBehaviour
             }
         }
         if (journal) Debug.Log($"[Monstre] {name} : rien de branché pour « {nom} »");
+    }
+
+
+    /// <summary>
+    /// Animation Event « Porte » (ajouté à la main dans l'import de Monstre.fbx, onglet Animation → Events) :
+    /// la porte de la chambre bouge à cette image-là. Texte : « ouvrir » (l'angle prévu pour cette animation) ou « fermer ».
+    /// </summary>
+    public void Porte(string etat)
+    {
+        if (journal) Debug.Log($"[Monstre] {name} : porte « {etat} » ({ClipEnCours})");
+        MonstreDirecteur.BougerLaPorte(etat);
     }
 
 

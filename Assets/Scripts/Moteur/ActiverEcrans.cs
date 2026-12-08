@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -41,7 +42,8 @@ public class ActiverEcrans : MonoBehaviour
     [Tooltip("Combien de secondes le numéro et le rôle restent affichés sur chaque écran (Ctrl+I, ou après un changement).")]
     public float dureeIdentification = 4f;
 
-    [Tooltip("Taille des aperçus en direct montrés dans le panneau opérateur (en pixels). Plus petit = moins de travail pour l'ordi.")]
+    [Tooltip("Taille MAXIMUM des aperçus en direct montrés dans le panneau opérateur (en pixels). Plus petit = moins de travail pour l'ordi.\n" +
+             "Chaque aperçu prend la forme de l'écran de son joueur (16:9, 16:10, 4:3...) dans cette taille : même cadrage que sur l'écran.")]
     public Vector2Int tailleApercus = new Vector2Int(640, 360);
 
     /// <summary>Les écrans ont changé (Ctrl+X, Ctrl+D, Ctrl+0, Ctrl+A) : l'écran titre et le panneau suivent.</summary>
@@ -62,8 +64,12 @@ public class ActiverEcrans : MonoBehaviour
 
     Camera cameraDebug;
     Camera apercuChambre, apercuCorridor;
+    Camera remplacementChambre, remplacementCorridor;   // ex. les caméras du jumpscare : les aperçus les suivent
     RenderTexture textureChambre, textureCorridor;
     GameObject identification;
+
+    // Les copies de l'écran titre, de l'écran de fin... dessinées DANS les aperçus (voir MontrerDansApercu).
+    static readonly List<(Canvas canvas, Role role)> canvasApercus = new List<(Canvas canvas, Role role)>();
 
 
     // ======================= POUR LES AUTRES SCRIPTS =======================
@@ -103,6 +109,33 @@ public class ActiverEcrans : MonoBehaviour
         if (role == Role.Chambre) return instance.textureChambre;
         if (role == Role.Corridor) return instance.textureCorridor;
         return null;
+    }
+
+    /// <summary>
+    /// Une AUTRE caméra montre ce rôle sur son écran (ex. : les caméras du jumpscare remplacent celles des joueurs) :
+    /// les aperçus du panneau debug la suivent, tant qu'elle est allumée. null = la caméra normale.
+    /// Le rechargement de la scène (recommencer) remet les caméras normales.
+    /// </summary>
+    public static void MontrerCamera(Role role, Camera camera)
+    {
+        if (instance == null) return;
+        if (role == Role.Chambre) instance.remplacementChambre = camera;
+        else if (role == Role.Corridor) instance.remplacementCorridor = camera;
+    }
+
+    /// <summary>
+    /// Dessine ce Canvas DANS l'aperçu d'un rôle (panneau debug), par-dessus l'image filmée, comme un Canvas
+    /// « Overlay » par-dessus la scène sur l'écran du joueur. Les aperçus montrent ainsi EXACTEMENT ce que les joueurs
+    /// voient : l'écran titre, l'écran de fin, l'identification (Ctrl+I). On donne une COPIE du Canvas de l'écran
+    /// (Instantiate) : elle est passée en « Screen Space - Camera » sur la caméra de l'aperçu, et suivie toute seule.
+    /// Détruire la copie suffit pour l'enlever.
+    /// </summary>
+    public static void MontrerDansApercu(Canvas canvas, Role role)
+    {
+        if (canvas == null) return;
+        canvas.enabled = false;   // caché tant que l'aperçu ne tourne pas (sans caméra, Unity le mettrait sur l'écran 1)
+        canvasApercus.Add((canvas, role));
+        if (instance != null) instance.LierCanvasApercus();
     }
 
     /// <summary>Texte du genre « Chambre → écran 2 · Corridor → écran 1 · Debug → écran 3 (3 écrans) ».</summary>
@@ -203,9 +236,42 @@ public class ActiverEcrans : MonoBehaviour
     {
         // Les aperçus copient leur caméra à chaque image (position, champ de vision...), juste avant le rendu.
         // Ils tournent seulement quand un panneau peut les montrer : l'écran debug, ou le panneau de la chambre (Ctrl+O).
+        // Ils filment la caméra VRAIMENT affichée sur l'écran (ex. : celles du jumpscare, voir MontrerCamera).
         bool actifs = apercus && (ecranDebug >= 0 || PanneauOperateur.OuvertSurLaChambre);
-        Suivre(apercuChambre, cameraChambre, textureChambre, actifs);
-        Suivre(apercuCorridor, cameraCorridor, textureCorridor, actifs);
+        Suivre(apercuChambre, CameraAffichee(remplacementChambre, cameraChambre), ref textureChambre, actifs);
+        Suivre(apercuCorridor, CameraAffichee(remplacementCorridor, cameraCorridor), ref textureCorridor, actifs);
+        LierCanvasApercus();
+    }
+
+    /// <summary>Accroche chaque copie (écran titre, écran de fin...) à la caméra de son aperçu, juste devant l'objectif.</summary>
+    void LierCanvasApercus()
+    {
+        for (int i = canvasApercus.Count - 1; i >= 0; i--)
+        {
+            (Canvas canvas, Role role) = canvasApercus[i];
+            if (canvas == null)
+            {
+                canvasApercus.RemoveAt(i);   // détruit (fin du fondu, scène rechargée...)
+                continue;
+            }
+
+            Camera camera = role == Role.Chambre ? apercuChambre : role == Role.Corridor ? apercuCorridor : null;
+            bool visible = camera != null && camera.enabled;
+            if (canvas.enabled != visible) canvas.enabled = visible;
+            if (!visible) continue;
+
+            if (canvas.renderMode != RenderMode.ScreenSpaceCamera) canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            if (canvas.worldCamera != camera) canvas.worldCamera = camera;
+
+            // Collé à l'objectif : aucun objet du décor ne peut passer devant (le fond noir couvre toute l'image).
+            float distance = camera.nearClipPlane * 1.05f + 0.001f;
+            if (!Mathf.Approximately(canvas.planeDistance, distance)) canvas.planeDistance = distance;
+        }
+    }
+
+    static Camera CameraAffichee(Camera remplacement, Camera normale)
+    {
+        return remplacement != null && remplacement.isActiveAndEnabled ? remplacement : normale;
     }
 
     /// <summary>Lit les écrans retenus (une seule fois par lancement), puis les corrige s'ils ne marchent plus.</summary>
@@ -368,17 +434,47 @@ public class ActiverEcrans : MonoBehaviour
         return camera;
     }
 
-    static void Suivre(Camera apercu, Camera source, RenderTexture texture, bool actif)
+    void Suivre(Camera apercu, Camera source, ref RenderTexture texture, bool actif)
     {
         if (apercu == null) return;
 
-        bool afficher = actif && source != null && source.isActiveAndEnabled && texture != null;
+        bool afficher = actif && source != null && source.isActiveAndEnabled;
         if (afficher)
         {
+            Ajuster(ref texture, source);    // la forme de l'écran du joueur
             apercu.CopyFrom(source);         // réglages ET position de la vraie caméra
             apercu.targetTexture = texture;  // ... mais dans la petite image, pas sur un écran
         }
         apercu.enabled = afficher;
+    }
+
+    /// <summary>
+    /// L'image de l'aperçu prend la FORME de l'écran du joueur (16:9, 16:10, 4:3...), dans la taille « Taille Apercus » :
+    /// même cadrage que sur l'écran, et l'écran titre s'y place pareil. Refaite seulement quand la forme change
+    /// (autre écran avec Ctrl+X, fenêtre Game redimensionnée...).
+    /// </summary>
+    void Ajuster(ref RenderTexture texture, Camera source)
+    {
+        float ratio = source.pixelWidth > 0 && source.pixelHeight > 0 ? (float)source.pixelWidth / source.pixelHeight : 16f / 9f;
+        int largeurMax = Mathf.Max(64, tailleApercus.x);
+        int hauteurMax = Mathf.Max(64, tailleApercus.y);
+
+        int largeur = largeurMax;
+        int hauteur = Mathf.RoundToInt(largeurMax / ratio);
+        if (hauteur > hauteurMax)
+        {
+            hauteur = hauteurMax;
+            largeur = Mathf.RoundToInt(hauteurMax * ratio);
+        }
+        largeur = Mathf.Max(16, largeur);
+        hauteur = Mathf.Max(16, hauteur);
+
+        if (texture != null && texture.width == largeur && texture.height == hauteur) return;
+
+        string nom = texture != null ? texture.name : "Aperçu";
+        LibererTexture(texture);
+        texture = new RenderTexture(largeur, hauteur, 24) { name = nom };
+        texture.Create();
     }
 
     static void LibererTexture(RenderTexture texture)
@@ -399,14 +495,18 @@ public class ActiverEcrans : MonoBehaviour
         identification = new GameObject("Identification des écrans (Ctrl+I)");
         Font police = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        AjouterEtiquette(identification.transform, police, ecranChambre, "CHAMBRE", "visiteur");
-        AjouterEtiquette(identification.transform, police, ecranCorridor, "CORRIDOR", "locataire");
+        Canvas chambre = AjouterEtiquette(identification.transform, police, ecranChambre, "CHAMBRE", "visiteur");
+        Canvas corridor = AjouterEtiquette(identification.transform, police, ecranCorridor, "CORRIDOR", "locataire");
         if (ecranDebug >= 0) AjouterEtiquette(identification.transform, police, ecranDebug, "DEBUG", "panneau opérateur");
+
+        // Les mêmes étiquettes dans les aperçus du panneau debug (ils montrent exactement les écrans des joueurs).
+        MontrerDansApercu(Instantiate(chambre, identification.transform), Role.Chambre);
+        MontrerDansApercu(Instantiate(corridor, identification.transform), Role.Corridor);
 
         StartCoroutine(RetirerApres(identification, dureeIdentification));
     }
 
-    static void AjouterEtiquette(Transform parent, Font police, int ecran, string role, string qui)
+    static Canvas AjouterEtiquette(Transform parent, Font police, int ecran, string role, string qui)
     {
         var canvasObjet = new GameObject($"Écran {ecran + 1} : {role}");
         canvasObjet.transform.SetParent(parent, false);
@@ -445,6 +545,7 @@ public class ActiverEcrans : MonoBehaviour
         texte.verticalOverflow = VerticalWrapMode.Overflow;
         texte.raycastTarget = false;
         texte.rectTransform.sizeDelta = new Vector2(1800f, 900f);
+        return canvas;
     }
 
     static IEnumerator RetirerApres(GameObject objet, float secondes)

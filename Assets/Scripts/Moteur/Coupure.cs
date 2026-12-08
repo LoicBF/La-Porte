@@ -1,49 +1,60 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
+using UnityEngine.Rendering;
 
 /// <summary>
-/// Les « coupures de courant » du monstre : un voile noir sur les écrans des deux pièces (chambre et corridor),
-/// qui clignote puis devient tout noir, puis disparaît (les lumières se rallument).
+/// Les « coupures de courant » du monstre : les VRAIES LUMIÈRES de la scène clignotent, s'éteignent, puis se rallument.
+/// C'est dans la scène elle-même (pas un voile sur les écrans) : les écrans des joueurs ET les aperçus du panneau
+/// debug montrent exactement la même chose.
+///
+///   - Toutes les lumières (Light) de la scène sont baissées : corridor, chambre, lampe, lumière du monstre...
+///     Les plafonniers, l'ampoule de la lampe et celle du ventilateur suivent
+///     (PlafonnierLumiere, LampeSurPied, LumiereInterrupteur lisent ForceLumieres).
+///   - Le tableau phosphorescent (LueurDansLeNoir) mesure moins de lumière : il se met à briller dans le noir.
+///   - L'horloge de la chambre reste allumée (son affichage ne dépend pas des lumières).
+///
+/// Comment : juste avant le rendu des caméras, l'intensité de chaque lumière est multipliée par ForceLumieres,
+/// puis remise juste après. Les scripts qui règlent les lumières (LumieresCorridor, LampeSurPied...) ne voient
+/// donc jamais la coupure : ils continuent comme d'habitude, et tout revient pile comme avant au rallumage.
 ///
 /// Il est créé tout seul la première fois qu'on s'en sert (Coupure.Obtenir()) : rien à mettre dans la scène.
-/// Comme l'écran titre, il suit les écrans choisis dans ActiverEcrans (Ctrl+X, Ctrl+D...).
-/// Il est sous l'écran titre (1000) et sous le panneau opérateur (2000), jamais sur l'écran debug.
-/// La scène est rechargée à chaque recommencement : il disparaît avec elle.
+/// La scène est rechargée à chaque recommencement : il disparaît avec elle (lumières normales).
 /// </summary>
 public class Coupure : MonoBehaviour
 {
     static Coupure instance;
 
-    readonly Canvas[] canvases = new Canvas[2];   // 0 = chambre, 1 = corridor
-    readonly Image[] voiles = new Image[2];
     float opacite;
 
+    // Pendant un rendu : les lumières baissées et leur intensité normale, pour les remettre juste après.
+    readonly List<Light> lumieresBaissees = new List<Light>();
+    readonly List<float> intensitesNormales = new List<float>();
+    float refletsNormaux;
+    bool baissees;
 
-    /// <summary>Le voile de la scène (créé la première fois).</summary>
+
+    /// <summary>La coupure de la scène (créée la première fois).</summary>
     public static Coupure Obtenir()
     {
         if (instance != null) return instance;
 
-        GameObject objet = new GameObject("Coupure de courant (voile noir)");
+        GameObject objet = new GameObject("Coupure de courant (lumières de la scène)");
         instance = objet.AddComponent<Coupure>();
-        instance.Construire();
         return instance;
     }
 
-    /// <summary>0 = rien (lumières allumées), 1 = tout noir.</summary>
+    /// <summary>
+    /// La force des lumières de la scène en ce moment : 1 = normales, 0 = coupure complète (tout noir).
+    /// Pour les scripts qui font briller quelque chose sans Light (plafonniers, ampoule, tableau phosphorescent).
+    /// </summary>
+    public static float ForceLumieres => instance != null ? 1f - instance.opacite : 1f;
+
+    /// <summary>0 = rien (lumières allumées), 1 = tout noir (lumières éteintes).</summary>
     public float Opacite
     {
         get => opacite;
-        set
-        {
-            opacite = Mathf.Clamp01(value);
-            for (int i = 0; i < 2; i++)
-            {
-                if (voiles[i] != null) voiles[i].color = new Color(0f, 0f, 0f, opacite);
-                if (canvases[i] != null) canvases[i].enabled = opacite > 0.001f;
-            }
-        }
+        set => opacite = Mathf.Clamp01(value);
     }
 
     /// <summary>Tout noir, tout de suite.</summary>
@@ -69,7 +80,7 @@ public class Coupure : MonoBehaviour
         Noir();
     }
 
-    /// <summary>Les lumières se rallument (un petit hoquet, puis plus de voile).</summary>
+    /// <summary>Les lumières se rallument (un petit hoquet, puis plus de coupure).</summary>
     public IEnumerator Rallumer()
     {
         Opacite = 0.5f;
@@ -94,45 +105,61 @@ public class Coupure : MonoBehaviour
 
     // ---------- Fonctionnement interne ----------
 
-    void Construire()
+    void OnEnable()
     {
-        for (int i = 0; i < 2; i++)
-        {
-            GameObject canvasObjet = new GameObject(i == 0 ? "Voile (chambre)" : "Voile (corridor)");
-            canvasObjet.transform.SetParent(transform, false);
-            Canvas canvas = canvasObjet.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 900;   // sous l'écran titre (1000) et le panneau opérateur (2000)
+        RenderPipelineManager.beginContextRendering += Baisser;
+        RenderPipelineManager.endContextRendering += Remettre;
 
-            GameObject noirObjet = new GameObject("Noir");
-            noirObjet.transform.SetParent(canvasObjet.transform, false);
-            Image image = noirObjet.AddComponent<Image>();
-            image.raycastTarget = false;
-            RectTransform rect = image.rectTransform;
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-
-            canvases[i] = canvas;
-            voiles[i] = image;
-        }
-        SuivreEcrans();
-        Opacite = 0f;
+        if (GraphicsSettings.currentRenderPipeline == null)
+            Debug.LogWarning("[Coupure] Pas de pipeline de rendu (URP) : les coupures de courant ne baissent pas les lumières.");
     }
 
-    void OnEnable() => ActiverEcrans.Change += SuivreEcrans;
-    void OnDisable() => ActiverEcrans.Change -= SuivreEcrans;
+    void OnDisable()
+    {
+        RenderPipelineManager.beginContextRendering -= Baisser;
+        RenderPipelineManager.endContextRendering -= Remettre;
+        Remettre(default, null);   // jamais de lumières laissées baissées
+    }
 
     void OnDestroy()
     {
         if (instance == this) instance = null;
     }
 
-    /// <summary>Chaque voile sur l'écran de sa pièce (choisi dans ActiverEcrans).</summary>
-    void SuivreEcrans()
+    /// <summary>Juste avant le rendu des caméras : chaque lumière de la scène × ForceLumieres.</summary>
+    void Baisser(ScriptableRenderContext contexte, List<Camera> cameras)
     {
-        if (canvases[0] != null) canvases[0].targetDisplay = ActiverEcrans.Ecran(ActiverEcrans.Role.Chambre);
-        if (canvases[1] != null) canvases[1].targetDisplay = ActiverEcrans.Ecran(ActiverEcrans.Role.Corridor);
+        Remettre(contexte, cameras);   // sécurité : un rendu précédent pas refermé
+
+        float force = ForceLumieres;
+        if (force >= 0.999f) return;   // pas de coupure : on ne touche à rien
+
+        foreach (Light lumiere in FindObjectsByType<Light>(FindObjectsSortMode.None))
+        {
+            lumieresBaissees.Add(lumiere);
+            intensitesNormales.Add(lumiere.intensity);
+            lumiere.intensity *= force;
+        }
+
+        // Les reflets du ciel par défaut sur les surfaces lisses : éteints aussi, pour un vrai noir.
+        refletsNormaux = RenderSettings.reflectionIntensity;
+        RenderSettings.reflectionIntensity = refletsNormaux * force;
+        baissees = true;
+    }
+
+    /// <summary>Juste après le rendu : les lumières reprennent leur intensité, comme si rien ne s'était passé.</summary>
+    void Remettre(ScriptableRenderContext contexte, List<Camera> cameras)
+    {
+        if (!baissees) return;
+
+        for (int i = 0; i < lumieresBaissees.Count; i++)
+        {
+            if (lumieresBaissees[i] != null) lumieresBaissees[i].intensity = intensitesNormales[i];
+        }
+        RenderSettings.reflectionIntensity = refletsNormaux;
+
+        lumieresBaissees.Clear();
+        intensitesNormales.Clear();
+        baissees = false;
     }
 }

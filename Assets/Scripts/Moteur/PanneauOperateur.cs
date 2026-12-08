@@ -216,6 +216,7 @@ public class PanneauOperateur : MonoBehaviour
         readonly List<Text> textesEtapes = new List<Text>();
         readonly GameObject zoneApercus;
         readonly RawImage imageChambre, imageCorridor;
+        readonly LayoutElement hauteurApercus;   // la rangée des aperçus : sa hauteur suit leur largeur
         readonly Text titreChambre, titreCorridor;
         readonly GameObject zoneTouches;   // la liste de toutes les touches (Ctrl+T)
         readonly Text ecransTouches;
@@ -229,6 +230,10 @@ public class PanneauOperateur : MonoBehaviour
             canvas = racine.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 2000;   // par-dessus l'écran titre (1000), sous l'identification des écrans (5000)
+
+            // Chaque texte collé sur un pixel entier de l'écran. Sans ça, un texte qui tombe entre deux pixels
+            // (agrandissement 1280 × 720 → écran réel pas rond) est dessiné à cheval sur les deux : il a l'air flou.
+            canvas.pixelPerfect = true;
 
             // Tout est placé comme sur un écran de 1280 × 720, puis agrandi pour l'écran réel SANS JAMAIS DÉPASSER (Expand) :
             // sur un écran plus haut (l'iPad), le moniteur OSC prend la place en plus; sur un écran plus large
@@ -339,12 +344,15 @@ public class PanneauOperateur : MonoBehaviour
             Bouton(ligne, "Bip CORRIDOR", () => ReglagesSons.Tester(Espace.Corridor), out _);
 
             osc = Texte(droite, "", 13, -1f);   // prend toute la place qui reste
+            LayoutElement placeOsc = osc.GetComponent<LayoutElement>();
+            placeOsc.minHeight = placeOsc.preferredHeight = 80f;   // au moins 5 lignes, même avec de grands aperçus
 
-            // Les aperçus en direct, en bas à droite (dans les DEUX panneaux).
-            RectTransform rangee = Ligne(droite, 228f);
+            // Les aperçus en direct, en bas à droite (dans les DEUX panneaux), sur toute la largeur de la colonne.
+            RectTransform rangee = Ligne(droite, HauteurMinApercus);
             rangee.GetComponent<HorizontalLayoutGroup>().spacing = 12f;
             imageChambre = Apercu(rangee, out titreChambre);
             imageCorridor = Apercu(rangee, out titreCorridor);
+            hauteurApercus = rangee.GetComponent<LayoutElement>();
             zoneApercus = rangee.gameObject;
 
             // La liste de toutes les touches (Ctrl+T) : créée en dernier, donc dessinée par-dessus tout le reste.
@@ -445,15 +453,45 @@ public class PanneauOperateur : MonoBehaviour
                 {
                     Montrer(imageChambre, ActiverEcrans.Apercu(ActiverEcrans.Role.Chambre));
                     Montrer(imageCorridor, ActiverEcrans.Apercu(ActiverEcrans.Role.Corridor));
+                    AjusterHauteurApercus();
                     Ecrire(titreChambre, $"Chambre (visiteur) — écran {ActiverEcrans.Ecran(ActiverEcrans.Role.Chambre) + 1}");
                     Ecrire(titreCorridor, $"Corridor (locataire) — écran {ActiverEcrans.Ecran(ActiverEcrans.Role.Corridor) + 1}");
                 }
             }
         }
 
+        const float HauteurMinApercus = 228f;   // titre (20) + espace (6) + image (au moins 200)
+
+        /// <summary>
+        /// Les aperçus prennent toute la largeur de la colonne. La rangée prend la hauteur qu'il faut pour cette largeur
+        /// (selon la forme des écrans), tant qu'il reste de la place dans la colonne (sinon : bandes noires sur les côtés).
+        /// L'image ne change PAS de résolution (Taille Apercus, sur ActiverEcrans) : elle est seulement montrée plus grande.
+        /// </summary>
+        void AjusterHauteurApercus()
+        {
+            float largeur = ((RectTransform)imageChambre.transform.parent).rect.width;
+            if (largeur <= 1f) return;   // pas encore placé
+
+            float ratio = Mathf.Min(Ratio(imageChambre.texture), Ratio(imageCorridor.texture));   // le plus haut des deux
+            float hauteur = Mathf.Max(HauteurMinApercus, 26f + largeur / ratio);
+            if (Mathf.Abs(hauteurApercus.preferredHeight - hauteur) > 0.5f) hauteurApercus.preferredHeight = hauteur;
+        }
+
+        static float Ratio(Texture texture)
+        {
+            return texture != null && texture.height > 0 ? (float)texture.width / texture.height : 16f / 9f;
+        }
+
         static void Montrer(RawImage image, Texture texture)
         {
             if (image.texture != texture) image.texture = texture;
+
+            // L'image garde la forme de l'écran du joueur (jamais étirée) : bandes noires autour si besoin.
+            if (texture != null && texture.height > 0 && image.TryGetComponent(out AspectRatioFitter forme))
+            {
+                float ratio = (float)texture.width / texture.height;
+                if (!Mathf.Approximately(forme.aspectRatio, ratio)) forme.aspectRatio = ratio;
+            }
         }
 
         /// <summary>Change le texte seulement s'il est différent (évite de refaire le texte à chaque image).</summary>
@@ -462,18 +500,32 @@ public class PanneauOperateur : MonoBehaviour
             if (texte.text != contenu) texte.text = contenu;
         }
 
-        /// <summary>Un aperçu en direct : un titre et l'image (16:9).</summary>
+        /// <summary>Un aperçu en direct : un titre et l'image, à la forme de l'écran du joueur (16:9, 16:10, 4:3...).</summary>
         static RawImage Apercu(Transform parent, out Text titre)
         {
-            Transform colonne = Colonne("Aperçu", parent, 356f);
+            // Les deux aperçus se partagent la largeur à parts ÉGALES (largeur de départ 0, peu importe la longueur du titre).
+            RectTransform colonne = Colonne("Aperçu", parent, -1f);
+            LayoutElement largeurColonne = colonne.GetComponent<LayoutElement>();
+            largeurColonne.minWidth = 0f;
+            largeurColonne.preferredWidth = 0f;
             titre = Texte(colonne, "", 13, 20f);
 
-            var image = Creer<RawImage>("Image", colonne);
-            image.color = Color.white;
-            image.raycastTarget = false;
-            var taille = image.gameObject.AddComponent<LayoutElement>();
+            // Le cadre : tout le reste de la colonne. Noir : les bandes autour d'un écran d'une autre forme.
+            var cadre = Creer<Image>("Cadre", colonne);
+            cadre.color = Color.black;
+            cadre.raycastTarget = false;
+            var taille = cadre.gameObject.AddComponent<LayoutElement>();
             taille.minHeight = 200f;
             taille.preferredHeight = 200f;
+            taille.flexibleHeight = 1f;
+
+            // L'image, la plus grande possible dans le cadre SANS être déformée (Montrer lui donne la forme de l'écran).
+            var image = Creer<RawImage>("Image", cadre.transform);
+            image.color = Color.white;
+            image.raycastTarget = false;
+            var forme = image.gameObject.AddComponent<AspectRatioFitter>();
+            forme.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            forme.aspectRatio = 16f / 9f;
             return image;
         }
 

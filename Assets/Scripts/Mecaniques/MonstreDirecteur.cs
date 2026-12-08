@@ -20,6 +20,11 @@ using UnityEngine;
 ///   4. TEMPS FINI (une avancée après la dernière : 4 × 30 s = 2 minutes) : JUMPSCARE sur les deux écrans,
 ///      puis l'expérience recommence au début.
 ///
+/// LA PORTE DE LA CHAMBRE (PorteQuiSouvre) : ouverte d'un coup dans le noir de l'intro, fermée derrière lui,
+/// ouverte pour la clé (puis refermée), entrouverte pour sa main (avancée 3), un peu plus pour sa tête (avancée 4).
+/// Les moments exacts : les Animation Events « Porte » de ses animations (MonstreAnime.Porte). Une animation
+/// SANS event « Porte » : la porte s'ouvre au début et se ferme à la fin.
+///
 /// Opérateur : Ctrl+M (F7) le monstre avance tout de suite · Ctrl+J (F8) temps fini tout de suite.
 /// Mis en place par le menu « La Porte → Brancher le monstre ». La scène est rechargée à chaque recommencement :
 /// tout repart de zéro.
@@ -142,6 +147,7 @@ public class MonstreDirecteur : MonoBehaviour
     Coroutine deroulement;
 
     bool clePrise;                // il a pris la clé de la table (et il est reparti avec)
+    PorteQuiSouvre.Etat porteDuClip = PorteQuiSouvre.Etat.Main;   // où l'event « Porte » ouvrir envoie la porte
     Transform cleSuit;            // l'os de sa main que la clé suit (pendant qu'il l'emporte)
     Vector3 clePosition;          // la clé, dans le repère de cet os (sa place au moment où il l'attrape)
     Quaternion cleRotation;
@@ -313,6 +319,24 @@ public class MonstreDirecteur : MonoBehaviour
         if (m != null && m.secondesApresLaCle > 0f) yield return new WaitForSeconds(m.secondesApresLaCle);
     }
 
+    /// <summary>
+    /// Animation Event « Porte » (MonstreAnime.Porte) : « ouvrir » = l'angle prévu pour l'animation en cours
+    /// (la clé, sa main ou sa tête), « fermer » = fermée.
+    /// </summary>
+    public static void BougerLaPorte(string etat)
+    {
+        if (Instance == null || Instance.porteChambre == null || string.IsNullOrEmpty(etat)) return;
+        switch (etat.Trim().ToLowerInvariant())
+        {
+            case "fermer": Instance.porteChambre.Aller(PorteQuiSouvre.Etat.Fermee); break;
+            case "ouvrir":
+            case "entrouvrir": Instance.porteChambre.Aller(Instance.porteDuClip); break;
+            default:
+                Debug.LogWarning($"[Monstre] Event « Porte » : « {etat} » inconnu. Écrire ouvrir ou fermer.");
+                break;
+        }
+    }
+
     /// <summary>On saute l'étape des indices (opérateur) : il a déjà pris la clé, elle n'est plus sur la table.</summary>
     public static void CleDejaPrise()
     {
@@ -367,8 +391,9 @@ public class MonstreDirecteur : MonoBehaviour
 
         if (!depuisLEcranTitre)
         {
-            // L'opérateur a changé d'étape (la scène a été rechargée) : PAS d'intro, il est déjà là.
-            if (porteChambre != null) porteChambre.Ouvrir();
+            // L'opérateur a changé d'étape (la scène a été rechargée) : PAS d'intro, il est déjà là, derrière la porte
+            // (PoserReprise l'entrouvre si sa main ou sa tête y sont déjà).
+            if (porteChambre != null) porteChambre.Placer(PorteQuiSouvre.Etat.Fermee);
             montre = true;
             if (reprise)
             {
@@ -409,6 +434,9 @@ public class MonstreDirecteur : MonoBehaviour
         float finIntro = Time.time + Mathf.Max(Longueur(monstreCouloir, introCouloir), Longueur(monstreChambre, introChambre));
         while (Time.time < finIntro) yield return null;
 
+        // Il est sorti par la porte : elle est fermée derrière lui (déjà faite si son intro a un event « Porte »).
+        if (porteChambre != null) porteChambre.Aller(PorteQuiSouvre.Etat.Fermee);
+
         // 4. Les avancées.
         yield return Avancees(1, secondesParAvancee, true);
     }
@@ -445,8 +473,39 @@ public class MonstreDirecteur : MonoBehaviour
         if (monstreChambre != null && !string.IsNullOrEmpty(a.chambre) && a.chambre != clipCle)
         {
             if (chambreApresLaCle && !clePrise) chambreEnAttente.Add(a);
-            else monstreChambre.Jouer(a.chambre, a.chambreEnsuite);
+            else JouerChambre(a);
         }
+    }
+
+    /// <summary>Une animation des avancées dans la chambre (sa main, sa tête dans la porte), avec la porte.</summary>
+    void JouerChambre(Avancee a, bool avecEnsuite = true)
+    {
+        monstreChambre.Jouer(a.chambre, avecEnsuite ? a.chambreEnsuite : null);
+        PorteAuDebut(a.chambre, EtatPorte(a));
+    }
+
+    /// <summary>
+    /// La porte quand une animation de la chambre commence. Si elle a des events « Porte » (dans l'import de Monstre.fbx),
+    /// ce sont eux qui la bougent, au bon moment. Sinon, elle s'ouvre tout de suite : avant lui, jamais à travers lui.
+    /// </summary>
+    void PorteAuDebut(string clip, PorteQuiSouvre.Etat etat)
+    {
+        porteDuClip = etat;   // l'event « Porte » ouvrir de cette animation ira à cet angle
+        if (porteChambre == null || monstreChambre == null) return;
+        if (!monstreChambre.AUnEvent(clip, nameof(MonstreAnime.Porte))) porteChambre.Aller(etat);
+    }
+
+    /// <summary>Sa 1re apparition dans la chambre (avancée 3) : pour sa main. Les suivantes : pour sa tête.</summary>
+    PorteQuiSouvre.Etat EtatPorte(Avancee a)
+    {
+        int rang = 0;
+        foreach (Avancee x in avancees)
+        {
+            if (x == null || string.IsNullOrEmpty(x.chambre) || x.chambre == clipCle) continue;
+            rang++;
+            if (x == a) return rang == 1 ? PorteQuiSouvre.Etat.Main : PorteQuiSouvre.Etat.Tete;
+        }
+        return PorteQuiSouvre.Etat.Fermee;
     }
 
     /// <summary>Reprise après un changement d'étape : directement dans l'état de l'avancée « numero » (sans rejouer ce qui précède).</summary>
@@ -466,6 +525,7 @@ public class MonstreDirecteur : MonoBehaviour
         }
         if (corridor != null && monstreCouloir != null) PoserDansSonEtat(monstreCouloir, corridor.couloir, corridor.couloirEnsuite);
         if (chambre != null && monstreChambre != null) PoserDansSonEtat(monstreChambre, chambre.chambre, chambre.chambreEnsuite);
+        if (porteChambre != null) porteChambre.Placer(chambre != null ? EtatPorte(chambre) : PorteQuiSouvre.Etat.Fermee);
     }
 
     /// <summary>Sa boucle s'il en a une, sinon la dernière image de l'animation.</summary>
@@ -483,6 +543,7 @@ public class MonstreDirecteur : MonoBehaviour
     {
         Debug.Log("[Monstre] Couleurs réussies : il vient prendre la clé.");
         monstreChambre.Jouer(clipCle);
+        PorteAuDebut(clipCle, PorteQuiSouvre.Etat.PourLaCle);   // pour son bras
         float duree = Longueur(monstreChambre, clipCle);
         float prise = Mathf.Clamp(momentPriseCle, 0f, duree);
         if (sonPriseCle != null && sonPriseCle.clip != null) sonPriseCle.PlayDelayed(Mathf.Max(0f, prise - avanceSonPriseCle));
@@ -499,6 +560,7 @@ public class MonstreDirecteur : MonoBehaviour
 
         yield return new WaitForSeconds(Mathf.Max(0f, duree - prise));
         CleEmportee();   // partie avec lui, derrière la porte
+        if (porteChambre != null) porteChambre.Aller(PorteQuiSouvre.Etat.Fermee);   // il est reparti (déjà fait par un event « Porte »)
         clePrise = true;
         priseDeLaCle = null;
         Debug.Log("[Monstre] Il a pris la clé.");
@@ -514,7 +576,7 @@ public class MonstreDirecteur : MonoBehaviour
             Avancee a = chambreEnAttente[0];
             chambreEnAttente.RemoveAt(0);
             bool derniere = chambreEnAttente.Count == 0;
-            monstreChambre.Jouer(a.chambre, derniere ? a.chambreEnsuite : null);
+            JouerChambre(a, derniere);
             if (!derniere) yield return new WaitForSeconds(Longueur(monstreChambre, a.chambre));
         }
         rattrapageChambre = null;
@@ -588,6 +650,10 @@ public class MonstreDirecteur : MonoBehaviour
             {
                 if (camera != null) camera.enabled = true;
             }
+
+            // Les aperçus du panneau debug montrent aussi le jumpscare.
+            ActiverEcrans.MontrerCamera(ActiverEcrans.Role.Chambre, camerasJumpscare[0]);
+            ActiverEcrans.MontrerCamera(ActiverEcrans.Role.Corridor, camerasJumpscare[1]);
         }
         if (ecrans != null)
         {

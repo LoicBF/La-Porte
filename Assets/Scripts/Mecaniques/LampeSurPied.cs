@@ -64,6 +64,7 @@ public class LampeSurPied : MonoBehaviour
     bool scintillementEnCours;    // l'animation en cours doit aussi montrer la lumière (lampe éteinte + heurtoir)
     PartieEmissive partieEmissive;
     Quaternion rotationNormale;   // la position de la lampe au repos (l'animation la fait trembler)
+    float coupureAffichee = 1f;   // Coupure.ForceLumieres au dernier Afficher() : l'ampoule suit les coupures de courant
 
 
     void Awake()
@@ -133,6 +134,11 @@ public class LampeSurPied : MonoBehaviour
 
     void LateUpdate()
     {
+        // Coupure de courant du monstre (sa lumière est baissée par Coupure) : l'ampoule suit.
+        // Ici et pas dans Update : la coupure change dans une coroutine, APRÈS les Update. Comme ça, l'ampoule
+        // s'éteint à la même image que la lumière (pas une image en retard pendant le clignotement).
+        if (!Mathf.Approximately(Coupure.ForceLumieres, coupureAffichee)) Afficher();
+
         // L'animation Lamp_interact anime aussi l'intensité de la lumière (de 0 à 1, elle scintille)
         // et la couleur de l'abat-jour. LateUpdate passe APRÈS l'Animator : on décide ici ce qu'on en garde.
         if (!AnimationEnCours) return;
@@ -145,7 +151,7 @@ public class LampeSurPied : MonoBehaviour
             // Lampe éteinte qui réagit au heurtoir : la lumière et l'ampoule scintillent, dans la couleur de la lampe.
             lumiere.enabled = true;
             lumiere.intensity = scintillement * intensiteNormale;
-            partieEmissive.Allumer(lumiere.color * scintillement);
+            partieEmissive.Allumer(lumiere.color * (scintillement * Coupure.ForceLumieres));
         }
         else
         {
@@ -224,10 +230,11 @@ public class LampeSurPied : MonoBehaviour
         lumiere.color = ReglagesJeu.Instance.Couleur(IndexCouleur);
 
         float force = Force;
-        lumiere.intensity = intensiteNormale * force;
+        lumiere.intensity = intensiteNormale * force;   // la coupure de courant, elle, est appliquée au rendu (Coupure)
         lumiere.enabled = force > 0f;
 
-        if (force > 0f) partieEmissive.Allumer(lumiere.color * force);
+        coupureAffichee = Coupure.ForceLumieres;
+        if (force > 0f) partieEmissive.Allumer(lumiere.color * (force * coupureAffichee));
         else partieEmissive.Eteindre();
     }
 
