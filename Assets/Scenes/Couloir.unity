@@ -281,6 +281,7 @@ GameObject:
   - component: {fileID: 42084167}
   - component: {fileID: 42084169}
   - component: {fileID: 42084168}
+  - component: {fileID: 42084170}
   m_Layer: 0
   m_Name: "Prise de la cl\xE9 (chambre)"
   m_TagString: Untagged
@@ -301,7 +302,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 886214927}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &42084168
 MonoBehaviour:
@@ -414,6 +415,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &42084170
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 42084166}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 0
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &48426361
 GameObject:
   m_ObjectHideFlags: 0
@@ -2103,7 +2120,13 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 761942165}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 392461936}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
       insertIndex: -1
@@ -2436,6 +2459,7 @@ GameObject:
   - component: {fileID: 392461936}
   - component: {fileID: 392461934}
   - component: {fileID: 392461935}
+  - component: {fileID: 392461937}
   m_Layer: 0
   m_Name: son_jumpscare (jumpscare)
   m_TagString: Untagged
@@ -2567,8 +2591,24 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 364791248}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &392461937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 392461933}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 1
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &402286105
 GameObject:
   m_ObjectHideFlags: 0
@@ -2694,6 +2734,7 @@ GameObject:
   - component: {fileID: 432657475}
   - component: {fileID: 432657477}
   - component: {fileID: 432657476}
+  - component: {fileID: 432657478}
   m_Layer: 0
   m_Name: Pas (chambre)
   m_TagString: Untagged
@@ -2714,7 +2755,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 886214927}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &432657476
 MonoBehaviour:
@@ -2827,6 +2868,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &432657478
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 432657474}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 0
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &433827900
 GameObject:
   m_ObjectHideFlags: 0
@@ -4272,7 +4329,13 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 681720082}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1814987562}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
       insertIndex: -1
@@ -4345,6 +4408,7 @@ GameObject:
   - component: {fileID: 681720082}
   - component: {fileID: 681720084}
   - component: {fileID: 681720083}
+  - component: {fileID: 681720085}
   m_Layer: 0
   m_Name: Pas (corridor)
   m_TagString: Untagged
@@ -4365,7 +4429,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 605592734}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &681720083
 MonoBehaviour:
@@ -4478,6 +4542,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &681720085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 681720081}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 0
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &697867316
 GameObject:
   m_ObjectHideFlags: 0
@@ -4825,6 +4905,7 @@ GameObject:
   - component: {fileID: 761942165}
   - component: {fileID: 761942167}
   - component: {fileID: 761942166}
+  - component: {fileID: 761942168}
   m_Layer: 0
   m_Name: Pas (jumpscare)
   m_TagString: Untagged
@@ -4845,7 +4926,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 364791248}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &761942166
 MonoBehaviour:
@@ -4958,6 +5039,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &761942168
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 761942164}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 1
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &800056135
 GameObject:
   m_ObjectHideFlags: 0
@@ -5049,44 +5146,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 800056135}
   m_Mesh: {fileID: 4300000, guid: e420936a79301184eacdfc47db68f271, type: 2}
---- !u!1 &806211815
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 806211816}
-  m_Layer: 0
-  m_Name: Sons du monstre
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &806211816
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 806211815}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 681720082}
-  - {fileID: 432657475}
-  - {fileID: 761942165}
-  - {fileID: 1814987562}
-  - {fileID: 2012791903}
-  - {fileID: 392461936}
-  - {fileID: 42084167}
-  m_Father: {fileID: 924767094}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &813877495
 GameObject:
   m_ObjectHideFlags: 0
@@ -6507,7 +6566,16 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 432657475}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2012791903}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 42084167}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fa5a23e658b8f274ea1ddca9f350010b, type: 3}
       insertIndex: -1
@@ -6545,7 +6613,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MonstreAnime
   animateur: {fileID: 886214925}
   pas: {fileID: 886214929}
-  jouerLesPas: 0
+  jouerLesPas: 1
   sons: []
   cacherSaCle: 1
   journal: 0
@@ -6627,6 +6695,8 @@ MonoBehaviour:
   monstreChambre: {fileID: 886214928}
   monstreJumpscare: {fileID: 364791252}
   porteChambre: {fileID: 924767092}
+  distancePleinVolume: 2
+  distanceMax: 12
   secondesAvantIntro: 3
   dureeClignotement: 1.2
   dureeNoirIntro: 3
@@ -6636,7 +6706,6 @@ MonoBehaviour:
   sonIntroCouloir: {fileID: 1814987564}
   sonIntroChambre: {fileID: 2012791905}
   pasDesMarqueursDeLoic: 1
-  secondesParAvancee: 30
   avancees:
   - couloir: Couloir_Etape1
     couloirEnsuite: Couloir_Attente1_Boucle
@@ -6687,7 +6756,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 806211816}
   - {fileID: 605592734}
   - {fileID: 886214927}
   - {fileID: 122848169}
@@ -7448,6 +7516,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28918a5b7b04eb341a1670ff40090335, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AmbianceContinue
+  clipQuatreMinutes: {fileID: 8300000, guid: 59a3ff1a747946f1ab6885327112b318, type: 3}
   secondesDeFinEnBoucle: 20
   dureeFondu: 2
 --- !u!114 &1101928641
@@ -15644,6 +15713,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28918a5b7b04eb341a1670ff40090335, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AmbianceContinue
+  clipQuatreMinutes: {fileID: 8300000, guid: 059d0d284ddf46de9669ccc3e5018903, type: 3}
   secondesDeFinEnBoucle: 20
   dureeFondu: 2
 --- !u!114 &1739087521
@@ -15829,7 +15899,7 @@ MonoBehaviour:
   pauseAvantEcranFin: 1
   secondesEcranFin: 15
   secondesMaxAvantEcranFin: 60
-  apercuEcranFin: 1
+  apercuEcranFin: 0
 --- !u!1 &1756539174
 GameObject:
   m_ObjectHideFlags: 0
@@ -16313,6 +16383,7 @@ GameObject:
   - component: {fileID: 1814987562}
   - component: {fileID: 1814987564}
   - component: {fileID: 1814987563}
+  - component: {fileID: 1814987565}
   m_Layer: 0
   m_Name: Intro (corridor)
   m_TagString: Untagged
@@ -16333,7 +16404,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 605592734}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1814987563
 MonoBehaviour:
@@ -16446,6 +16517,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &1814987565
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1814987561}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 0
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &1855054763
 GameObject:
   m_ObjectHideFlags: 0
@@ -17503,6 +17590,7 @@ GameObject:
   - component: {fileID: 2012791903}
   - component: {fileID: 2012791905}
   - component: {fileID: 2012791904}
+  - component: {fileID: 2012791906}
   m_Layer: 0
   m_Name: Intro (chambre)
   m_TagString: Untagged
@@ -17523,7 +17611,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 806211816}
+  m_Father: {fileID: 886214927}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2012791904
 MonoBehaviour:
@@ -17636,6 +17724,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &2012791906
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2012791902}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d378d3b95b38a9488c6d1522d395e3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SonDuMonstre
+  pleinVolume: 0
+  oreille: {fileID: 0}
+  distance: 0
+  volumeDistance: 1
 --- !u!1 &2020757209
 GameObject:
   m_ObjectHideFlags: 0

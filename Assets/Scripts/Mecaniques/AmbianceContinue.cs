@@ -1,19 +1,25 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Une ambiance qui joue du lancement du jeu jusqu'à la fin, sans jamais se couper.
+/// La trame sonore de Gabriel : elle part quand l'expérience commence (le coup de sonnette à l'écran titre,
+/// ou l'opérateur qui passe l'écran titre) et joue jusqu'à la fin de la partie, sans jamais se couper.
+/// Pendant l'attente des joueurs (écran titre), elle est éteinte.
 ///
-/// Les ambiances de Gabriel MONTENT pendant 130 s : presque silencieuses au début, fortes à la fin.
+/// DEUX VERSIONS, selon la durée choisie dans le panneau debug (DureeExperience) :
+///   • 2 minutes : le son de l'AudioSource (ambiance-appart / ambiance-corridor, 130 s);
+///   • 4 minutes : « Clip Quatre Minutes » (ambiance-appart-tres-long / ambiance-corridor-tres-long, 260 s).
+/// La version est choisie au moment où la partie commence (la durée est verrouillée pendant la partie).
+///
+/// Les ambiances de Gabriel MONTENT : presque silencieuses au début, fortes à la fin.
 /// Arrivée au bout, l'ambiance ne repart PAS au début : on entendrait une coupure (le son tomberait d'un coup
 /// de -20 dB à -47 dB). Elle reboucle plutôt sur ses dernières secondes (« Secondes De Fin En Boucle »), avec un
 /// fondu enchaîné : elle reste au niveau de la fin aussi longtemps qu'il faut.
 ///
 /// Elle ne se coupe pas quand la scène se recharge pour un changement d'étape (liste, Ctrl+P, Ctrl+E).
-/// Quand l'expérience recommence à l'écran titre (Ctrl+R, la fin, le jumpscare) : un fondu de sortie, puis elle
-/// repart du début, pour que chaque groupe entende la montée en entier.
+/// Quand l'expérience revient à l'écran titre (Ctrl+R, la fin, le jumpscare) : un fondu de sortie, puis le silence
+/// jusqu'au prochain coup de sonnette, où elle repart du début : chaque groupe entend la montée en entier.
 /// (Deux ambiances avec le même nom d'objet = la même ambiance.)
 ///
 /// À mettre sur un objet avec une AudioSource et un SortieSon (le menu « La Porte → Brancher les sons » le fait).
@@ -21,10 +27,15 @@ using UnityEngine.SceneManagement;
 [RequireComponent(typeof(AudioSource))]
 public class AmbianceContinue : MonoBehaviour
 {
+    [Tooltip("La version 4 minutes de cette ambiance (ambiance-appart-tres-long / ambiance-corridor-tres-long),\n" +
+             "jouée quand l'opérateur choisit « 4 minutes » dans le panneau debug. La version 2 minutes est le son de l'AudioSource.\n" +
+             "Branchée par le menu « La Porte → Brancher les sons ». Vide : la version 2 minutes joue aussi en 4 minutes.")]
+    public AudioClip clipQuatreMinutes;
+
     [Tooltip("Arrivée au bout du fichier, l'ambiance reboucle sur ses dernières secondes (la partie forte et stable de la fin).")]
     public float secondesDeFinEnBoucle = 20f;
 
-    [Tooltip("Durée du fondu enchaîné quand elle reboucle, et du fondu de sortie quand l'expérience recommence (secondes).")]
+    [Tooltip("Durée du fondu enchaîné quand elle reboucle, et du fondu de sortie quand l'expérience revient à l'écran titre (secondes).")]
     public float dureeFondu = 2f;
 
     static readonly Dictionary<string, AmbianceContinue> enCours = new Dictionary<string, AmbianceContinue>();
@@ -32,41 +43,39 @@ public class AmbianceContinue : MonoBehaviour
     // Deux lecteurs du même son : pendant un fondu enchaîné, l'un s'éteint pendant que l'autre monte.
     readonly AudioSource[] lecteurs = new AudioSource[2];
     readonly SortieSon[] sorties = new SortieSon[2];
+    AudioClip clipDeuxMinutes;   // le son de l'AudioSource
+    bool joue;                   // la trame joue pour la partie en cours (false pendant l'attente et le fondu de sortie)
     int actif;                   // le lecteur qu'on entend
     float enchainement = -1f;    // de 0 à 1 pendant un fondu enchaîné; -1 = pas de fondu
     float tempsVu;               // la dernière position lue du lecteur actif (pour voir s'il est arrivé au bout)
-    int imageCreation;
-    Coroutine recommencement;
+    Coroutine fonduSortie;
 
 
     void Awake()
     {
         if (enCours.TryGetValue(name, out AmbianceContinue dejaLa) && dejaLa != null)
         {
-            Destroy(gameObject);   // l'ambiance joue déjà depuis le chargement d'avant : on la laisse continuer
+            Destroy(gameObject);   // l'ambiance existe déjà depuis le chargement d'avant : on garde celle-là
             return;
         }
 
         enCours[name] = this;
         transform.SetParent(null);       // DontDestroyOnLoad marche seulement sur un objet à la racine
         DontDestroyOnLoad(gameObject);
-        imageCreation = Time.frameCount;
 
         lecteurs[0] = GetComponent<AudioSource>();
         sorties[0] = GetComponent<SortieSon>();
+        clipDeuxMinutes = lecteurs[0].clip;
         lecteurs[1] = DeuxiemeLecteur(out sorties[1]);
-        foreach (AudioSource lecteur in lecteurs) lecteur.loop = false;   // c'est ce script qui reboucle (sur la fin)
-
-        Fondu(0, 1f);
-        Fondu(1, 0f);
-        lecteurs[0].Play();
-
-        SceneManager.sceneLoaded += SceneChargee;
+        foreach (AudioSource lecteur in lecteurs)
+        {
+            lecteur.loop = false;   // c'est ce script qui reboucle (sur la fin)
+            lecteur.Stop();         // silence pendant l'attente des joueurs : elle part au coup de sonnette
+        }
     }
 
     void OnDestroy()
     {
-        SceneManager.sceneLoaded -= SceneChargee;
         if (enCours.TryGetValue(name, out AmbianceContinue moi) && moi == this) enCours.Remove(name);
     }
 
@@ -78,7 +87,9 @@ public class AmbianceContinue : MonoBehaviour
             sorties[1].espace = sorties[0].espace;
             sorties[1].volume = sorties[0].volume;
         }
-        if (recommencement != null) return;   // l'expérience recommence : fondu de sortie en cours
+
+        SuivreLaPartie();
+        if (!joue) return;
 
         AudioSource lecteur = lecteurs[actif];
         AudioClip clip = lecteur.clip;
@@ -104,6 +115,80 @@ public class AmbianceContinue : MonoBehaviour
         if (presqueAuBout || arriveAuBout) Reboucler(clip);
     }
 
+    /// <summary>
+    /// Étape 0 (l'attente des joueurs, écran titre) : silence. Une étape après (la partie) : la trame joue.
+    /// Pendant le rechargement de la scène (changement d'étape), le gestionnaire n'est pas encore prêt : on ne change rien.
+    /// </summary>
+    void SuivreLaPartie()
+    {
+        GestionnaireEtapes jeu = GestionnaireEtapes.Instance;
+        if (jeu == null || jeu.Etapes == null || jeu.IndexActuel < 0) return;
+
+        bool partieEnCours = jeu.IndexActuel >= 1;
+        if (partieEnCours && !joue) Commencer();
+        else if (!partieEnCours && joue) Arreter();
+    }
+
+    /// <summary>La partie commence (coup de sonnette) : la version de la durée choisie, depuis le début.</summary>
+    void Commencer()
+    {
+        if (fonduSortie != null)
+        {
+            StopCoroutine(fonduSortie);
+            fonduSortie = null;
+        }
+
+        AudioClip clip = ClipPourLaDuree();
+        foreach (AudioSource lecteur in lecteurs)
+        {
+            lecteur.Stop();
+            lecteur.clip = clip;
+        }
+
+        joue = true;
+        enchainement = -1f;
+        actif = 0;
+        tempsVu = 0f;
+        Fondu(0, 1f);
+        Fondu(1, 0f);
+        if (clip == null) return;
+
+        lecteurs[0].Play();
+        Debug.Log($"[Ambiance] « {name} » : la partie commence, « {clip.name} » ({clip.length:0} s, expérience de {DureeExperience.Minutes} min).");
+    }
+
+    /// <summary>Retour à l'écran titre : fondu de sortie, puis silence jusqu'au prochain coup de sonnette.</summary>
+    void Arreter()
+    {
+        joue = false;
+        if (fonduSortie == null) fonduSortie = StartCoroutine(FonduDeSortie());
+    }
+
+    IEnumerator FonduDeSortie()
+    {
+        float[] depart = { FonduActuel(0), FonduActuel(1) };
+        for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / Mathf.Max(0.05f, dureeFondu))
+        {
+            Fondu(0, depart[0] * (1f - t));
+            Fondu(1, depart[1] * (1f - t));
+            yield return null;
+        }
+
+        foreach (AudioSource lecteur in lecteurs) lecteur.Stop();
+        enchainement = -1f;
+        fonduSortie = null;
+    }
+
+    AudioClip ClipPourLaDuree()
+    {
+        if (!DureeExperience.EstLongue) return clipDeuxMinutes;
+        if (clipQuatreMinutes != null) return clipQuatreMinutes;
+
+        Debug.LogWarning($"[Ambiance] « {name} » : pas de version 4 minutes (« Clip Quatre Minutes » est vide : " +
+                         "menu « La Porte → Brancher les sons », puis Ctrl+S). On joue la version 2 minutes.");
+        return clipDeuxMinutes;
+    }
+
     /// <summary>L'autre lecteur repart au début de la « fin en boucle », en fondu enchaîné avec celui qui arrive au bout.</summary>
     void Reboucler(AudioClip clip)
     {
@@ -115,48 +200,6 @@ public class AmbianceContinue : MonoBehaviour
         actif = suivant;
         tempsVu = debutBoucle;
         enchainement = 0f;
-    }
-
-    void SceneChargee(Scene scene, LoadSceneMode mode)
-    {
-        if (Time.frameCount == imageCreation) return;   // le lancement du jeu : elle vient de commencer
-        if (recommencement == null) recommencement = StartCoroutine(SiNouveauGroupe());
-    }
-
-    /// <summary>
-    /// La scène vient d'être rechargée. Changement d'étape : l'ambiance continue.
-    /// Retour à l'écran titre (étape 0 : Ctrl+R, la fin, le jumpscare) : un nouveau groupe, elle repart du début.
-    /// </summary>
-    IEnumerator SiNouveauGroupe()
-    {
-        float limite = Time.unscaledTime + 3f;
-        while (Time.unscaledTime < limite && (GestionnaireEtapes.Instance == null || GestionnaireEtapes.Instance.IndexActuel < 0))
-            yield return null;
-        if (GestionnaireEtapes.Instance == null || GestionnaireEtapes.Instance.IndexActuel != 0)
-        {
-            recommencement = null;
-            yield break;
-        }
-
-        // Fondu de sortie...
-        float[] depart = { FonduActuel(0), FonduActuel(1) };
-        for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / Mathf.Max(0.05f, dureeFondu))
-        {
-            Fondu(0, depart[0] * (1f - t));
-            Fondu(1, depart[1] * (1f - t));
-            yield return null;
-        }
-
-        // ... puis la montée de Gabriel, depuis le début.
-        foreach (AudioSource lecteur in lecteurs) lecteur.Stop();
-        enchainement = -1f;
-        actif = 0;
-        tempsVu = 0f;
-        Fondu(0, 1f);
-        Fondu(1, 0f);
-        lecteurs[0].Play();
-        lecteurs[0].time = 0f;
-        recommencement = null;
     }
 
     AudioSource DeuxiemeLecteur(out SortieSon sortie)

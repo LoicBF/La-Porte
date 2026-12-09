@@ -212,6 +212,8 @@ public class PanneauOperateur : MonoBehaviour
         readonly Canvas canvas;
         readonly Text etat, infos, osc, ecrans, interrupteur, poignee, boutonApercus, texteQuitter;
         readonly Button boutonQuitter;
+        readonly Text texteDuree, texteDeuxMinutes, texteQuatreMinutes;   // la durée de l'expérience (DureeExperience)
+        readonly Button boutonDeuxMinutes, boutonQuatreMinutes;
         readonly List<Button> boutonsEtapes = new List<Button>();
         readonly List<Text> textesEtapes = new List<Text>();
         readonly GameObject zoneApercus;
@@ -319,6 +321,14 @@ public class PanneauOperateur : MonoBehaviour
             Largeur(Bouton(haut, "Toutes les touches  (Ctrl+T)", BasculerTouches, out _), 230f);
             infos = Texte(droite, "", 14, 110f);
 
+            // La durée de l'expérience (et la trame sonore qui va avec) : se choisit pendant l'attente des joueurs,
+            // avant le coup de sonnette. Verrouillée pendant la partie.
+            ligne = Ligne(droite, 30f);
+            texteDuree = Texte(ligne, "", 14, 30f, 190f);
+            texteDuree.alignment = TextAnchor.MiddleLeft;
+            boutonDeuxMinutes = Bouton(ligne, "", () => ChoisirDuree(DureeExperience.Courte), out texteDeuxMinutes);
+            boutonQuatreMinutes = Bouton(ligne, "", () => ChoisirDuree(DureeExperience.Longue), out texteQuatreMinutes);
+
             Texte(droite, "<b>Simuler les capteurs :</b>", 14, 22f);
 
             ligne = Ligne(droite, 30f);
@@ -361,6 +371,37 @@ public class PanneauOperateur : MonoBehaviour
         }
 
         static GestionnaireEtapes Jeu() => GestionnaireEtapes.Instance;
+
+        /// <summary>Un clic sur « 2 minutes » ou « 4 minutes » : le bouton choisi passe au vert tout de suite.</summary>
+        void ChoisirDuree(int minutes)
+        {
+            DureeExperience.Choisir(minutes);
+            prochainRemplissage = 0f;
+        }
+
+        static readonly Color CouleurChoisie = new Color(0.22f, 0.40f, 0.24f, 1f);   // vert, comme l'étape en cours
+        static readonly Color CouleurVerrouillee = new Color(0.13f, 0.13f, 0.15f, 1f);
+
+        /// <summary>
+        /// Un bouton de durée : vert = la durée choisie. Pendant la partie, les deux sont verrouillés (pas cliquables).
+        /// </summary>
+        static void MontrerChoixDuree(Button bouton, Text texte, int minutes, bool modifiable)
+        {
+            bool choisie = DureeExperience.Minutes == minutes;
+            bool cliquable = modifiable && !choisie;
+            if (bouton.interactable != cliquable) bouton.interactable = cliquable;
+
+            ColorBlock couleurs = bouton.colors;
+            Color inactive = choisie ? CouleurChoisie : CouleurVerrouillee;
+            if (couleurs.disabledColor != inactive)
+            {
+                couleurs.disabledColor = inactive;
+                bouton.colors = couleurs;
+            }
+
+            Ecrire(texte, choisie ? $"<b>{minutes} minutes</b>  (choisie)"
+                                  : modifiable ? $"{minutes} minutes" : $"<color=#777777>{minutes} minutes</color>");
+        }
 
         /// <summary>Affiche (ou cache) le panneau sur un écran, et remet ses textes à jour.</summary>
         public void Montrer(bool visible, int ecran, GestionnaireEtapes jeu)
@@ -407,6 +448,12 @@ public class PanneauOperateur : MonoBehaviour
                 Ecrire(textesEtapes[i], actuelle ? $"  >  {jeu.Etapes[i].Nom}   (en cours)" : $"      {jeu.Etapes[i].Nom}");
                 if (boutonsEtapes[i].interactable == actuelle) boutonsEtapes[i].interactable = !actuelle;
             }
+
+            // La durée de l'expérience : modifiable seulement pendant l'attente des joueurs (écran titre).
+            bool dureeModifiable = DureeExperience.Modifiable;
+            Ecrire(texteDuree, dureeModifiable ? "<b>Durée de l'expérience :</b>" : "Durée (verrouillée) :");
+            MontrerChoixDuree(boutonDeuxMinutes, texteDeuxMinutes, DureeExperience.Courte, dureeModifiable);
+            MontrerChoixDuree(boutonQuatreMinutes, texteQuatreMinutes, DureeExperience.Longue, dureeModifiable);
 
             // Les capteurs.
             string modeInterrupteur = Capteurs.InterrupteurAllume ? "mode COULEURS" : "mode lumières";

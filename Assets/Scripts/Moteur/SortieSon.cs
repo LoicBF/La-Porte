@@ -16,6 +16,7 @@ public enum Espace
 /// Physiquement : la sortie gauche de l'ordi va à l'enceinte de la chambre, la droite à celle du corridor.
 ///
 /// Le son est en 2D : il ne dépend pas de la position de l'objet ni des caméras.
+/// (Sauf les sons du monstre : SonDuMonstre baisse leur volume quand il s'éloigne de la caméra de la pièce.)
 /// À mettre sur chaque objet qui a une AudioSource. Le menu « La Porte → Brancher les sons » le fait tout seul.
 /// </summary>
 [RequireComponent(typeof(AudioSource))]
@@ -29,6 +30,12 @@ public class SortieSon : MonoBehaviour
 
     /// <summary>Pour les fondus (ex. AmbianceContinue) : multiplie le volume sans toucher au réglage « Volume ». Pas sauvé.</summary>
     [System.NonSerialized] public float fondu = 1f;
+
+    /// <summary>
+    /// Pour les sons qui suivent quelqu'un (SonDuMonstre) : la baisse avec la distance à la caméra de la pièce
+    /// (1 = tout près). Multiplie le volume comme « fondu ». Pas sauvé.
+    /// </summary>
+    [System.NonSerialized] public float attenuation = 1f;
 
     AudioSource source;
 
@@ -45,11 +52,13 @@ public class SortieSon : MonoBehaviour
         Appliquer();
     }
 
-    void Appliquer()
+    /// <summary>Remet la pièce (gauche / droite) et le volume sur l'AudioSource. Appelé à chaque image, et par SonDuMonstre.</summary>
+    public void Appliquer()
     {
+        if (source == null) source = GetComponent<AudioSource>();
         source.spatialBlend = 0f;   // 2D : seulement la gauche / droite compte
         source.panStereo = ReglagesSons.Pan(espace);
-        source.volume = volume * fondu * ReglagesSons.Volume(espace);
+        source.volume = volume * fondu * attenuation * ReglagesSons.Volume(espace);
     }
 
 

@@ -23,9 +23,11 @@ using Object = UnityEngine.Object;
 ///   3. crée dans la scène (si ce n'est pas déjà fait) :
 ///        Monstre                      MonstreDirecteur (intro, avancées, victoire, jumpscare) + PorteQuiSouvre
 ///        ├── Monstre (couloir)        le FBX à (0, 0, 0) : ses animations le placent elles-mêmes (caché au départ)
-///        ├── Monstre (chambre)        idem
-///        ├── Sons du monstre          intros, pas et marqueurs, chacun dans sa pièce (SortieSon)
-///        └── Jumpscare (boîte noire)  loin du décor (X = -20) : le monstre, 2 caméras (une par écran), une lumière, la boîte
+///        │     └── ses sons           pas, intro, marqueurs : des AudioSources SUR lui (SonDuMonstre : elles suivent
+///        │                            son bassin, le volume baisse quand il s'éloigne de l'œilleton), dans sa pièce (SortieSon)
+///        ├── Monstre (chambre)        idem (+ la prise de la clé)
+///        └── Jumpscare (boîte noire)  loin du décor (X = -20) : le monstre (ses sons à plein volume), 2 caméras (une par écran),
+///                                     une lumière, la boîte
 ///   4. trouve la porte de la chambre (« Door ») et sa charnière : elle s'ouvre pendant le noir de l'intro.
 ///
 /// On peut le refaire sans danger (ex. nouvelle livraison de Loïc) : les réglages faits à la main sur
@@ -128,38 +130,42 @@ public static class MonstreLaPorte
         MonstreDirecteur directeur = Composant<MonstreDirecteur>(groupe.gameObject);
         Undo.RecordObject(directeur, Annuler);
 
-        Transform sons = Enfant(groupe, NomSons, Vector3.zero);
+        // Tous ses sons sortent de LUI : une AudioSource sur chaque monstre, qui suit son bassin (SonDuMonstre).
+        // Les anciennes, rangées dans « Sons du monstre » (immobiles, au centre de la scène), sont déplacées sur lui
+        // (leurs réglages, ex. le Volume du SortieSon, sont gardés).
+        ancienGroupeSons = groupe.Find(NomSons);
+        sonsDeplaces = 0;
         AudioEvent pas = AudioEventPas(rapport);
 
-        MonstreAnime couloir = Instance(groupe, NomCouloir, controleur, avatar, pas,
-            Source(sons, "Pas (corridor)", null, Espace.Corridor), rapport);
-        MonstreAnime chambre = Instance(groupe, NomChambre, controleur, avatar, pas,
-            Source(sons, "Pas (chambre)", null, Espace.Chambre), rapport);
+        MonstreAnime couloir = Instance(groupe, NomCouloir, controleur, avatar, pas, "Pas (corridor)", Espace.Corridor, false, rapport);
+        MonstreAnime chambre = Instance(groupe, NomChambre, controleur, avatar, pas, "Pas (chambre)", Espace.Chambre, false, rapport);
 
         GameObject jumpscare = CreerJumpscare(groupe, materiauNoir, out Camera[] cameras, rapport);
+        // Le jumpscare : plein volume (il surgit droit sur la caméra, ça doit frapper fort).
         MonstreAnime monstreJumpscare = Instance(jumpscare.transform, NomMonstreJumpscare, controleur, avatar, pas,
-            Source(sons, "Pas (jumpscare)", null, Espace.LesDeux), rapport);
+            "Pas (jumpscare)", Espace.LesDeux, true, rapport);
 
         directeur.monstreCouloir = couloir;
         directeur.monstreChambre = chambre;
         directeur.monstreJumpscare = monstreJumpscare;
         directeur.decorJumpscare = jumpscare;
         directeur.camerasJumpscare = cameras;
-        directeur.sonIntroCouloir = Source(sons, "Intro (corridor)", SonParNom("intro-monstre-corridor", rapport), Espace.Corridor);
-        directeur.sonIntroChambre = Source(sons, "Intro (chambre)", SonParNom("intro-monstre-chambre", rapport), Espace.Chambre);
+        directeur.sonIntroCouloir = SourceSur(couloir, "Intro (corridor)", SonParNom("intro-monstre-corridor", rapport), Espace.Corridor, false);
+        directeur.sonIntroChambre = SourceSur(chambre, "Intro (chambre)", SonParNom("intro-monstre-chambre", rapport), Espace.Chambre, false);
         directeur.porteChambre = BrancherPorte(groupe.gameObject, rapport);
 
-        // Les marqueurs son_xxx de chaque monstre → le fichier « xxx » dans Assets/Audio, dans sa pièce.
+        // Les marqueurs son_xxx de chaque monstre → le fichier « xxx » dans Assets/Audio, sur ce monstre.
         HashSet<string> noms = new HashSet<string>(livraison.clips.Select(c => c.nom));
-        BrancherMarqueurs(couloir, ClipsDuCouloir(directeur), livraison, sons, Espace.Corridor, "corridor", rapport);
-        BrancherMarqueurs(chambre, ClipsDeLaChambre(directeur), livraison, sons, Espace.Chambre, "chambre", rapport);
-        AudioSource[] sonsJumpscare = BrancherMarqueurs(monstreJumpscare, new[] { directeur.clipJumpscare }, livraison, sons,
-            Espace.LesDeux, "jumpscare", rapport);
+        BrancherMarqueurs(couloir, ClipsDuCouloir(directeur), livraison, Espace.Corridor, "corridor", false, rapport);
+        BrancherMarqueurs(chambre, ClipsDeLaChambre(directeur), livraison, Espace.Chambre, "chambre", false, rapport);
+        AudioSource[] sonsJumpscare = BrancherMarqueurs(monstreJumpscare, new[] { directeur.clipJumpscare }, livraison,
+            Espace.LesDeux, "jumpscare", true, rapport);
         directeur.sonJumpscare = sonsJumpscare.FirstOrDefault();
         couloir.jouerLesPas = directeur.pasDesMarqueursDeLoic;
         chambre.jouerLesPas = directeur.pasDesMarqueursDeLoic;
-        BrancherCle(directeur, sons, rapport);
+        BrancherCle(directeur, rapport);
         EditorUtility.SetDirty(directeur);
+        RangerLAncienGroupeDeSons(rapport);
 
         VerifierNoms(directeur, noms, rapport);
 
@@ -404,7 +410,7 @@ public static class MonstreLaPorte
     // ---------------------------------------------------------------- Scène : les monstres
 
     static MonstreAnime Instance(Transform parent, string nom, AnimatorController controleur, Avatar avatar, AudioEvent pas,
-                                 AudioSource sourcePas, List<string> rapport)
+                                 string nomSourcePas, Espace espace, bool pleinVolume, List<string> rapport)
     {
         Transform existant = parent.Find(nom);
         GameObject objet;
@@ -448,17 +454,18 @@ public static class MonstreLaPorte
             rendu.enabled = false;
         }
 
-        SonsDePas sonsDePas = Composant<SonsDePas>(objet);
-        Undo.RecordObject(sonsDePas, Annuler);
-        sonsDePas.pas = pas;
-        sonsDePas.source = sourcePas;
-        sonsDePas.detecterLesPieds = false;   // rig Generic : les pas viennent des marqueurs son_pas
-
         MonstreAnime monstre = Composant<MonstreAnime>(objet);
         Undo.RecordObject(monstre, Annuler);
         monstre.animateur = animateur;
-        monstre.pas = sonsDePas;
         monstre.cacherSaCle = true;
+
+        // Ses pas sortent de lui (SonDuMonstre) : ils suivent son bassin et baissent quand il s'éloigne.
+        SonsDePas sonsDePas = Composant<SonsDePas>(objet);
+        Undo.RecordObject(sonsDePas, Annuler);
+        sonsDePas.pas = pas;
+        sonsDePas.source = SourceSur(monstre, nomSourcePas, null, espace, pleinVolume);
+        sonsDePas.detecterLesPieds = false;   // rig Generic : les pas viennent des marqueurs son_pas
+        monstre.pas = sonsDePas;
 
         Undo.RecordObject(objet, Annuler);
         objet.SetActive(false);
@@ -481,10 +488,10 @@ public static class MonstreLaPorte
 
     /// <summary>
     /// Les marqueurs son_xxx (sauf son_pas) des animations de ce monstre : une AudioSource avec le fichier « xxx »
-    /// (trouvé par son nom dans Assets/Audio), dans la pièce du monstre.
+    /// (trouvé par son nom dans Assets/Audio), posée SUR ce monstre (SonDuMonstre), dans sa pièce.
     /// </summary>
-    static AudioSource[] BrancherMarqueurs(MonstreAnime monstre, string[] clips, Livraison livraison, Transform sons,
-                                           Espace espace, string piece, List<string> rapport)
+    static AudioSource[] BrancherMarqueurs(MonstreAnime monstre, string[] clips, Livraison livraison,
+                                           Espace espace, string piece, bool pleinVolume, List<string> rapport)
     {
         HashSet<string> marqueurs = new HashSet<string>();
         foreach (ClipJson c in livraison.clips.Where(c => clips.Contains(c.nom)))
@@ -507,7 +514,7 @@ public static class MonstreLaPorte
                 rapport.Add($"✘ Marqueur « {marqueur} » ({piece}) : pas de fichier « {fichier} » dans {DossierSons}. Pas de son pour l'instant.");
                 continue;
             }
-            AudioSource source = Source(sons, $"{marqueur} ({piece})", clip, espace);
+            AudioSource source = SourceSur(monstre, $"{marqueur} ({piece})", clip, espace, pleinVolume);
             branches.Add(new MonstreAnime.SonDeMarqueur { marqueur = marqueur, source = source });
             sources.Add(source);
             rapport.Add($"✔ Marqueur « {marqueur} » → {clip.name} ({piece})");
@@ -540,7 +547,7 @@ public static class MonstreLaPorte
     /// La clé de la scène (« Key », sur la table de la chambre) : il la prend après l'énigme des couleurs.
     /// On la place là où la main du monstre se referme dans l'animation de Loïc, et on calcule le moment où il l'attrape.
     /// </summary>
-    static void BrancherCle(MonstreDirecteur directeur, Transform sons, List<string> rapport)
+    static void BrancherCle(MonstreDirecteur directeur, List<string> rapport)
     {
         Undo.RecordObject(directeur, Annuler);
 
@@ -553,7 +560,8 @@ public static class MonstreLaPorte
             rapport.Add($"• « {directeur.clipCle} » retirée des avancées : il prend la clé après l'énigme des couleurs");
         }
 
-        directeur.sonPriseCle = Source(sons, "Prise de la clé (chambre)", SonParNom("cle-prendre", rapport), Espace.Chambre);
+        directeur.sonPriseCle = SourceSur(directeur.monstreChambre, "Prise de la clé (chambre)", SonParNom("cle-prendre", rapport),
+            Espace.Chambre, false);
 
         Transform cle = TetesLaPorte.TrouverDansLaScene("Key");
         Renderer rendu = cle != null ? cle.GetComponent<Renderer>() : null;
@@ -794,10 +802,29 @@ public static class MonstreLaPorte
 
     // ---------------------------------------------------------------- Sons
 
-    /// <summary>Une AudioSource (sans lecture automatique) dans la pièce voulue, créée ou réutilisée.</summary>
-    static AudioSource Source(Transform parent, string nom, AudioClip clip, Espace espace)
+    static Transform ancienGroupeSons;   // « Sons du monstre » (ancienne version du menu) : ses sources sont déplacées sur les monstres
+    static int sonsDeplaces;
+
+    /// <summary>
+    /// Une AudioSource (sans lecture automatique) SUR le monstre, dans la pièce voulue : un enfant du monstre avec
+    /// SortieSon (la pièce) et SonDuMonstre (il suit son bassin, le volume baisse avec la distance à l'œilleton).
+    /// Réutilisée si elle est déjà sur lui; déplacée depuis l'ancien « Sons du monstre » si elle y était (réglages gardés).
+    /// </summary>
+    static AudioSource SourceSur(MonstreAnime monstre, string nom, AudioClip clip, Espace espace, bool pleinVolume)
     {
+        if (monstre == null) return null;
+        Transform parent = monstre.transform;
         Transform existant = parent.Find(nom);
+        if (existant == null && ancienGroupeSons != null)
+        {
+            existant = ancienGroupeSons.Find(nom);
+            if (existant != null)
+            {
+                Undo.SetTransformParent(existant, parent, Annuler);
+                sonsDeplaces++;
+            }
+        }
+
         GameObject objet;
         if (existant != null) objet = existant.gameObject;
         else
@@ -806,6 +833,8 @@ public static class MonstreLaPorte
             Undo.RegisterCreatedObjectUndo(objet, Annuler);
             Undo.SetTransformParent(objet.transform, parent, Annuler);
         }
+        Undo.RecordObject(objet.transform, Annuler);
+        objet.transform.localPosition = Vector3.zero;   // au Play, SonDuMonstre le met sur son bassin
 
         AudioSource source = Composant<AudioSource>(objet);
         Undo.RecordObject(source, Annuler);
@@ -817,7 +846,32 @@ public static class MonstreLaPorte
         SortieSon sortie = Composant<SortieSon>(objet);
         Undo.RecordObject(sortie, Annuler);
         sortie.espace = espace;
+
+        SonDuMonstre suit = Composant<SonDuMonstre>(objet);
+        Undo.RecordObject(suit, Annuler);
+        suit.pleinVolume = pleinVolume;
+        EditorUtility.SetDirty(suit);
         return source;
+    }
+
+    /// <summary>L'ancien « Sons du monstre » : vide maintenant que ses sons sont sur les monstres, il est retiré.</summary>
+    static void RangerLAncienGroupeDeSons(List<string> rapport)
+    {
+        if (sonsDeplaces > 0) rapport.Add($"✔ {sonsDeplaces} son(s) déplacé(s) de « {NomSons} » sur les monstres (leurs réglages sont gardés)");
+        if (ancienGroupeSons == null) return;
+
+        if (ancienGroupeSons.childCount == 0)
+        {
+            Undo.DestroyObjectImmediate(ancienGroupeSons.gameObject);
+            rapport.Add($"✔ « {NomSons} » retiré : tous les sons du monstre sortent maintenant de lui (SonDuMonstre)");
+        }
+        else
+        {
+            List<string> restes = new List<string>();
+            foreach (Transform enfant in ancienGroupeSons) restes.Add(enfant.name);
+            rapport.Add($"• « {NomSons} » gardé : il contient encore {string.Join(", ", restes)} (plus utilisé par le menu : à supprimer à la main s'il ne sert plus)");
+        }
+        ancienGroupeSons = null;
     }
 
     /// <summary>Le fichier « fichier » (sans extension, majuscules ignorées) dans Assets/Audio.</summary>

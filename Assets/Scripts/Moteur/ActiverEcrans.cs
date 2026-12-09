@@ -111,6 +111,15 @@ public class ActiverEcrans : MonoBehaviour
         return null;
     }
 
+    /// <summary>La caméra de la chambre ou du corridor (l'œilleton du joueur). null avant qu'elle soit trouvée.</summary>
+    public static Camera CameraDe(Role role)
+    {
+        if (instance == null) return null;
+        if (role == Role.Chambre) return instance.cameraChambre;
+        if (role == Role.Corridor) return instance.cameraCorridor;
+        return null;
+    }
+
     /// <summary>
     /// Une AUTRE caméra montre ce rôle sur son écran (ex. : les caméras du jumpscare remplacent celles des joueurs) :
     /// les aperçus du panneau debug la suivent, tant qu'elle est allumée. null = la caméra normale.

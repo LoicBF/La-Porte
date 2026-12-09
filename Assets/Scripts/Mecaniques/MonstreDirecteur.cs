@@ -9,7 +9,8 @@ using UnityEngine;
 ///      puis les lumières clignotent et s'éteignent. Dans le noir, la porte de la chambre s'ouvre et le monstre
 ///      apparaît. Les lumières se rallument : il est là. Il fait son intro (corridor : Porte_Repart,
 ///      chambre : Debut_Piece, il sort par la porte).
-///   2. AVANCÉES : ensuite, toutes les « Secondes Par Avancee » (30 s), le monstre avance d'un cran.
+///   2. AVANCÉES : ensuite, le monstre avance d'un cran à intervalles réguliers : ses 4 avancées se partagent la durée
+///      choisie dans le panneau debug (DureeExperience) : toutes les 30 s pour 2 minutes, toutes les 60 s pour 4 minutes.
 ///      LA CLÉ : l'énigme des couleurs est réussie → au début de « 2 - Indices », AVANT que les têtes et les journaux
 ///      tombent (la table est encore vide), il passe le bras par la porte de la chambre et prend LA clé de la table
 ///      (la vraie, celle de la scène : Couloir/Key), puis repart avec. Sa tête n'apparaît dans la porte de la chambre
@@ -17,7 +18,7 @@ using UnityEngine;
 ///   3. VICTOIRE (bon code avant la fin du temps, appelé par EtapeFin) : les lumières clignotent et s'éteignent
 ///      « Duree Noir Victoire » (3 s); elles se rallument : le monstre a disparu. Puis la fin habituelle
 ///      (têtes, clé, concierge).
-///   4. TEMPS FINI (une avancée après la dernière : 4 × 30 s = 2 minutes) : JUMPSCARE sur les deux écrans,
+///   4. TEMPS FINI (une avancée après la dernière : 4 × 30 s = 2 min, ou 4 × 60 s = 4 min) : JUMPSCARE sur les deux écrans,
 ///      puis l'expérience recommence au début.
 ///
 /// LA PORTE DE LA CHAMBRE (PorteQuiSouvre) : ouverte d'un coup dans le noir de l'intro, fermée derrière lui,
@@ -62,6 +63,16 @@ public class MonstreDirecteur : MonoBehaviour
     public MonstreAnime monstreJumpscare;
     public PorteQuiSouvre porteChambre;
 
+    [Header("Ses sons : ils sortent de lui (SonDuMonstre)")]
+    [Tooltip("Tous ses sons (pas, intro, clé, marqueurs, jumpscare) sortent d'AudioSources posées sur lui : ils suivent son bassin.\n" +
+             "Plus près de l'œilleton (la caméra de la pièce) que cette distance (mètres) : plein volume.\n" +
+             "Plus loin : deux fois plus loin = deux fois moins fort (-6 dB), comme un vrai son 3D.\n" +
+             "Plus grand = on l'entend fort de plus loin. Se règle pendant le Play.")]
+    public float distancePleinVolume = 2f;
+    [Tooltip("Plus loin que cette distance (mètres), ses sons ne baissent plus.\n" +
+             "Avec 2 m et 12 m : au plus -15,6 dB (on l'entend encore un peu au fond du corridor).")]
+    public float distanceMax = 12f;
+
     [Header("1. Intro")]
     [Tooltip("Secondes pendant lesquelles la scène est visible après l'écran titre, avant que les lumières s'éteignent (ex. 3 ou 5).")]
     public float secondesAvantIntro = 3f;
@@ -83,9 +94,8 @@ public class MonstreDirecteur : MonoBehaviour
     public bool pasDesMarqueursDeLoic = true;
 
     [Header("2. Avancées")]
-    [Tooltip("Secondes entre deux avancées. Le temps est fini une avancée après la dernière (4 × 30 s = 2 minutes).")]
-    public float secondesParAvancee = 30f;
-    [Tooltip("Dans l'ordre. Chaque avancée joue une animation dans le corridor et/ou dans la chambre.")]
+    [Tooltip("Dans l'ordre. Chaque avancée joue une animation dans le corridor et/ou dans la chambre.\n" +
+             "Elles se partagent la durée de l'expérience choisie dans le panneau debug (2 min = 4 × 30 s, 4 min = 4 × 60 s).")]
     public Avancee[] avancees =
     {
         new Avancee("Couloir_Etape1", "Couloir_Attente1_Boucle", "", ""),
@@ -202,7 +212,7 @@ public class MonstreDirecteur : MonoBehaviour
 
     /// <summary>
     /// Pour l'horloge de la chambre (HorlogeCompteARebours) : les secondes qui restent avant le jumpscare.
-    /// Avant que le monstre commence (écran titre, intro) : le temps total (4 × 30 s = 2 minutes). Figé à la victoire.
+    /// Avant que le monstre commence (écran titre, intro) : le temps total (2 ou 4 minutes, DureeExperience). Figé à la victoire.
     /// 0 quand le temps est fini. -1 = pas de monstre dans la scène.
     /// </summary>
     public static float SecondesRestantes
@@ -244,7 +254,7 @@ public class MonstreDirecteur : MonoBehaviour
                 string cle = m.clePrise ? "il a pris la clé"
                     : m.priseDeLaCle != null ? "il prend la clé!"
                     : "la clé est sur la table (il vient la prendre après les couleurs, avant les indices)";
-                return $"<b>Monstre</b> : avancée {m.avancee} sur {m.avancees.Length} · temps restant {Mathf.FloorToInt(reste / 60f)}:{Mathf.FloorToInt(reste % 60f):00}" +
+                return $"<b>Monstre</b> : avancée {m.avancee} sur {m.avancees.Length} · temps restant {Mathf.FloorToInt(reste / 60f)}:{Mathf.FloorToInt(reste % 60f):00} sur {DureeExperience.Minutes}:00" +
                        $" · {cle}\n   (Ctrl+M avancer · Ctrl+J temps fini)";
             case Phase.Victoire:
                 return "<b>Monstre</b> : victoire! Il disparaît dans le noir.";
@@ -404,7 +414,7 @@ public class MonstreDirecteur : MonoBehaviour
             else
             {
                 Debug.Log("[Monstre] Changement d'étape : pas d'intro, il commence directement ses avancées.");
-                yield return Avancees(1, secondesParAvancee, true);
+                yield return Avancees(1, SecondesParAvancee, true);
             }
             yield break;
         }
@@ -438,11 +448,11 @@ public class MonstreDirecteur : MonoBehaviour
         if (porteChambre != null) porteChambre.Aller(PorteQuiSouvre.Etat.Fermee);
 
         // 4. Les avancées.
-        yield return Avancees(1, secondesParAvancee, true);
+        yield return Avancees(1, SecondesParAvancee, true);
     }
 
     /// <summary>
-    /// Les avancées, une toutes les « Secondes Par Avancee », à partir de « depart ».
+    /// Les avancées, une toutes les « SecondesParAvancee » (30 s ou 60 s), à partir de « depart ».
     /// « jouerLaPremiere » faux = reprise après un changement d'étape : il est directement dans l'état de cette avancée.
     /// Une avancée après la dernière : le temps est fini.
     /// </summary>
@@ -456,7 +466,7 @@ public class MonstreDirecteur : MonoBehaviour
             else JouerAvancee(avancees[avancee - 1]);
             Debug.Log($"[Monstre] Avancée {avancee} sur {avancees.Length}.");
 
-            heureProchaine = Time.time + (premiere ? avantLaSuivante : secondesParAvancee);
+            heureProchaine = Time.time + (premiere ? avantLaSuivante : SecondesParAvancee);
             while (Time.time < heureProchaine) yield return null;
         }
         avancee = avancees.Length;
@@ -702,12 +712,18 @@ public class MonstreDirecteur : MonoBehaviour
         return jeu != null && jeu.Etapes != null && jeu.IndexActuel >= 1 && !Capteurs.EnPause && !EcranTitre.EstAffiche;
     }
 
-    float TempsTotal => Mathf.Max(0, avancees.Length) * secondesParAvancee;
+    /// <summary>
+    /// Secondes entre deux avancées : les avancées se partagent la durée choisie dans le panneau debug (DureeExperience).
+    /// Le temps est fini une avancée après la dernière : 4 × 30 s = 2 min, ou 4 × 60 s = 4 min.
+    /// </summary>
+    float SecondesParAvancee => DureeExperience.Secondes / Mathf.Max(1, avancees.Length);
+
+    float TempsTotal => Mathf.Max(0, avancees.Length) * SecondesParAvancee;
 
     float TempsRestant()
     {
         int restantes = Mathf.Max(0, avancees.Length - avancee);
-        return Mathf.Max(0f, heureProchaine - Time.time) + restantes * secondesParAvancee;
+        return Mathf.Max(0f, heureProchaine - Time.time) + restantes * SecondesParAvancee;
     }
 
     static float Longueur(MonstreAnime monstre, string clip) => monstre != null ? monstre.Longueur(clip) : 0f;

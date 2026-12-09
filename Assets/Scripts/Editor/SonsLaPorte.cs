@@ -14,9 +14,9 @@ using UnityEngine.SceneManagement;
 ///   CHAMBRE (gauche)                              CORRIDOR (droite)
 ///   bonne-couleur, mauvaise-couleur,              vent-tete-tombe (avec l'animation de la vent)
 ///   bonne-combinaison, mauvaise-combinaison       lum-corridor-eteint, lum-corridor-allume
-///   spark, lamp-moving, lamp-on, lamp-off         ambiance-corridor (en boucle)
+///   spark, lamp-moving, lamp-on, lamp-off         ambiance-corridor (+ -tres-long : 4 min)
 ///   journal-tombe, mauvais-code
-///   ambiance-appart (en boucle)                   LES DEUX : bon-code, porte-ouverte
+///   ambiance-appart (+ -tres-long : 4 min)        LES DEUX : bon-code, porte-ouverte
 ///                                                 concierge : concierge-pas-1, -2… (au hasard),
 ///                                                 cle-prendre (quand il attrape la clé)
 ///
@@ -172,9 +172,9 @@ public static class SonsLaPorte
         if (interactions.corridor == null) interactions.corridor = Object.FindFirstObjectByType<LumieresCorridor>(FindObjectsInactive.Include);
         EditorUtility.SetDirty(interactions);
 
-        // --- Les ambiances (en boucle, du début à la fin) ---
-        Ambiance("Ambiance chambre", Espace.Chambre, "ambiance-appart");
-        Ambiance("Ambiance corridor", Espace.Corridor, "ambiance-corridor");
+        // --- Les ambiances (la trame sonore : du coup de sonnette à la fin), version 2 min et version 4 min ---
+        Ambiance("Ambiance chambre", Espace.Chambre, "ambiance-appart", "ambiance-appart-tres-long");
+        Ambiance("Ambiance corridor", Espace.Corridor, "ambiance-corridor", "ambiance-corridor-tres-long");
 
         VerifierAudioListener();
         SignalerLesFichiersInutilises();
@@ -336,7 +336,11 @@ public static class SonsLaPorte
         return source;
     }
 
-    static void Ambiance(string nom, Espace espace, string fichier)
+    /// <summary>
+    /// Une ambiance de la trame sonore : « fichier » = la version 2 minutes (le son de l'AudioSource),
+    /// « fichierQuatreMinutes » = la version 4 minutes (AmbianceContinue choisit selon la durée du panneau debug).
+    /// </summary>
+    static void Ambiance(string nom, Espace espace, string fichier, string fichierQuatreMinutes)
     {
         AudioClip clip = Clip(fichier);
         Transform existant = Piece(espace).Find(nom);
@@ -349,9 +353,16 @@ public static class SonsLaPorte
         AudioSource source = Son(nom, espace, fichier, existant != null ? existant.GetComponent<AudioSource>() : null);
         Undo.RecordObject(source, "Brancher les sons");
         source.loop = true;
-        source.playOnAwake = false;   // c'est AmbianceContinue qui la lance (sinon : doublée un instant au rechargement)
-        Composant<AmbianceContinue>(source.gameObject);
-        rapport[rapport.Count - 1] += " (en boucle)";
+        source.playOnAwake = false;   // c'est AmbianceContinue qui la lance, au coup de sonnette
+        rapport[rapport.Count - 1] += " (version 2 min)";
+
+        AmbianceContinue ambiance = Composant<AmbianceContinue>(source.gameObject);
+        Undo.RecordObject(ambiance, "Brancher les sons");
+        ambiance.clipQuatreMinutes = Clip(fichierQuatreMinutes);
+        EditorUtility.SetDirty(ambiance);
+        rapport.Add(ambiance.clipQuatreMinutes != null
+            ? $"✔ {nom} (version 4 min) ← {ambiance.clipQuatreMinutes.name}"
+            : $"⚠ {nom} : pas de fichier « {fichierQuatreMinutes} » : en 4 minutes, la version 2 minutes jouera");
     }
 
     /// <summary>
