@@ -48,6 +48,12 @@ public class LampeSurPied : MonoBehaviour
              "Décoché : elle tremble seulement.")]
     public bool scintillerSiEteinte = true;
 
+    [Tooltip("COCHÉ (par défaut) : la lampe affiche TOUJOURS la couleur de la LED de l'Arduino (/couleur) : c'est l'Arduino\n" +
+             "qui compte les coups de heurtoir, donc même en cognant très vite, la lampe et la LED restent pareilles.\n" +
+             "(L'Arduino change la LED en mode couleurs : interrupteur à 0, comme Unity.)\n" +
+             "DÉCOCHÉ : Unity compte lui-même les coups (la lampe peut alors se décaler de la LED).")]
+    public bool suivreLaLED = true;
+
     public int IndexCouleur { get; private set; }
     public bool EstAllumee => Capteurs.InterrupteurAllume;
     public bool AnimationEnCours => routineAnimation != null;
@@ -106,7 +112,7 @@ public class LampeSurPied : MonoBehaviour
         get
         {
             int index = Capteurs.CouleurArduino;
-            return index >= 0 && ReglagesJeu.Instance != null && index < ReglagesJeu.Instance.couleursLampe.Length;
+            return suivreLaLED && index >= 0 && ReglagesJeu.Instance != null && index < ReglagesJeu.Instance.couleursLampe.Length;
         }
     }
 

@@ -95,6 +95,14 @@ public class ReglagesJeu : MonoBehaviour
         new Tete("Rousse",    "58"),
     };
 
+    [Header("Code de l'Arduino (les têtes suivent le code que l'Arduino a tiré)")]
+    [Tooltip("COCHÉ : c'est l'ARDUINO qui choisit le code (changeCode, ex. 9147) et l'envoie par TouchDesigner sur /code_tetes.\n" +
+             "Unity fait tomber les têtes de ce code, dans cet ordre (91 puis 47), et les journaux suivent.\n" +
+             "Si le code change avant que les têtes tombent (touche * du keypad), Unity refait les têtes.\n" +
+             "Tant qu'aucun code n'est arrivé (ex. test au clavier) : « Tetes Fixes », sinon au hasard, comme avant.\n" +
+             "DÉCOCHÉ : Unity ignore le code de l'Arduino.")]
+    public bool codeDeLArduino = true;
+
     [Header("Têtes fixes (ex. générale : code 9147 dans l'Arduino)")]
     [Tooltip("COCHÉ : toujours les mêmes 2 têtes, dans cet ordre (« 1re Tete » puis « 2e Tete ») : le code est toujours le même.\n" +
              "DÉCOCHÉ : 2 têtes au hasard à chaque partie (le code change).\n" +
@@ -129,6 +137,12 @@ public class ReglagesJeu : MonoBehaviour
     /// Il change à chaque partie : Unity l'envoie à TouchDesigner (voir l'étape « 3 - Code du numpad »).
     /// </summary>
     public string CodeNumpad { get; private set; } = "";
+
+    /// <summary>Le dernier code reçu de l'Arduino (ex. « 9147 »), ou "" si aucun. « static » : gardé quand la scène est rechargée.</summary>
+    public static string CodeArduino { get; private set; } = "";
+
+    /// <summary>Les têtes ont changé pendant la partie (nouveau code de l'Arduino) : TetesQuiTombent les refait.</summary>
+    public static event System.Action TetesChangees;
 
 
     void Awake()
@@ -238,6 +252,15 @@ public class ReglagesJeu : MonoBehaviour
     /// </summary>
     public void ChoisirTetes()
     {
+        // Le code tiré par l'Arduino (reçu par /code_tetes) : ses têtes, dans cet ordre.
+        if (codeDeLArduino && CodeArduino.Length > 0 && TetesDuCode(CodeArduino, out int[] duCode))
+        {
+            TetesTombees = duCode;
+            CodeNumpad = CodeArduino;
+            Debug.Log($"[Têtes] Code de l'ARDUINO : {TexteTetesTombees()} → code {CodeNumpad}");
+            return;
+        }
+
         // Têtes fixes : celles choisies, dans cet ordre. Si un numéro n'existe pas : au hasard, comme d'habitude.
         if (tetesFixes && TetesChoisies(out int[] fixes))
         {
@@ -275,6 +298,28 @@ public class ReglagesJeu : MonoBehaviour
     bool TetesChoisies(out int[] places)
     {
         string[] numeros = { (premiereTete ?? "").Trim(), (deuxiemeTete ?? "").Trim() };
+        return TetesDesNumeros(numeros, "Têtes fixes", out places);
+    }
+
+    /// <summary>« 9147 » → la place de la tête 91, puis celle de la tête 47. false (erreur dans la Console) si ce n'est pas un code valide.</summary>
+    bool TetesDuCode(string code, out int[] places)
+    {
+        places = null;
+        int longueur = NombreDeTetesQuiTombent * ChiffresParTete;
+        if (code.Length != longueur)
+        {
+            Debug.LogError($"[Têtes] Code de l'Arduino « {code} » : il faut {longueur} chiffres. Têtes au hasard à la place.");
+            return false;
+        }
+
+        string[] numeros = new string[NombreDeTetesQuiTombent];
+        for (int i = 0; i < numeros.Length; i++) numeros[i] = code.Substring(i * ChiffresParTete, ChiffresParTete);
+        return TetesDesNumeros(numeros, $"Code de l'Arduino « {code} »", out places);
+    }
+
+    /// <summary>La place dans « tetes » de chaque numéro. false (erreur dans la Console) si un numéro n'existe pas ou revient deux fois.</summary>
+    bool TetesDesNumeros(string[] numeros, string source, out int[] places)
+    {
         places = new int[numeros.Length];
 
         for (int i = 0; i < numeros.Length; i++)
@@ -284,17 +329,49 @@ public class ReglagesJeu : MonoBehaviour
 
             if (places[i] < 0)
             {
-                Debug.LogError($"[Têtes] Têtes fixes : aucune tête n'a le numéro « {numero} » (ReglagesJeu → Tetes). Têtes au hasard à la place.");
+                Debug.LogError($"[Têtes] {source} : aucune tête n'a le numéro « {numero} » (ReglagesJeu → Tetes). Têtes au hasard à la place.");
                 return false;
             }
         }
 
-        if (places[0] == places[1])
+        for (int i = 0; i < places.Length; i++)
         {
-            Debug.LogError($"[Têtes] Têtes fixes : la même tête ({numeros[0]}) deux fois. Têtes au hasard à la place.");
-            return false;
+            if (System.Array.IndexOf(places, places[i], 0, i) >= 0)
+            {
+                Debug.LogError($"[Têtes] {source} : la même tête ({numeros[i]}) deux fois. Têtes au hasard à la place.");
+                return false;
+            }
         }
         return true;
+    }
+
+    /// <summary>
+    /// Capteurs : l'Arduino envoie son code (ex. 9147) EN CONTINU par TouchDesigner. Seul un NOUVEAU code fait quelque chose :
+    /// on retient le code; si les têtes ne sont pas encore tombées, on les refait avec ce code (et les journaux suivront).
+    /// </summary>
+    public static void RecevoirCodeArduino(float valeur)
+    {
+        int nombre = Mathf.RoundToInt(valeur);
+        if (nombre <= 0) return;   // 0 = pas encore de code
+        string code = nombre.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (code == CodeArduino) return;
+
+        CodeArduino = code;
+        Debug.Log($"[Têtes] Nouveau code reçu de l'Arduino : {code}");
+
+        ReglagesJeu reglages = Instance;
+        if (reglages == null || !reglages.codeDeLArduino || code == reglages.CodeNumpad) return;
+
+        TetesQuiTombent tetesQuiTombent = FindFirstObjectByType<TetesQuiTombent>();
+        if (tetesQuiTombent != null && tetesQuiTombent.DejaLachees)
+        {
+            Debug.LogWarning($"[Têtes] Le code de l'Arduino a changé ({code}), mais les têtes sont déjà tombées : " +
+                             "il servira à la prochaine partie. Pour cette partie, le bon code reste " + reglages.CodeNumpad + " dans Unity.");
+            return;
+        }
+
+        reglages.ChoisirTetes();
+        TetesChangees?.Invoke();
     }
 
     /// <summary>Ex. : « Lunettes (91) → Afro (25) ».</summary>

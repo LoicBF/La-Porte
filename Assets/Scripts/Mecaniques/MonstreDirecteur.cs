@@ -428,20 +428,23 @@ public class MonstreDirecteur : MonoBehaviour
         Coupure noir = Coupure.Obtenir();
         yield return noir.Clignoter(dureeClignotement);
 
-        if (porteChambre != null) porteChambre.Ouvrir();
-        if (monstreCouloir != null) monstreCouloir.Poser(introCouloir);
-        if (monstreChambre != null) monstreChambre.Poser(introChambre);
+        // Chaque morceau est protégé : une erreur (animation, son...) ne doit JAMAIS laisser la pièce dans le noir.
+        Essayer(() => { if (porteChambre != null) porteChambre.Ouvrir(); }, "ouvrir la porte");
+        Essayer(() => { if (monstreCouloir != null) monstreCouloir.Poser(introCouloir); }, "poser le monstre du corridor");
+        Essayer(() => { if (monstreChambre != null) monstreChambre.Poser(introChambre); }, "poser le monstre de la chambre");
         montre = true;
         yield return new WaitForSeconds(dureeNoirIntro);
 
         yield return noir.Rallumer();
         yield return new WaitForSeconds(secondesImmobile);
 
-        if (monstreCouloir != null) monstreCouloir.Jouer(introCouloir);
-        if (monstreChambre != null) monstreChambre.Jouer(introChambre);
-        Jouer(sonIntroCouloir);
-        Jouer(sonIntroChambre);
-        float finIntro = Time.time + Mathf.Max(Longueur(monstreCouloir, introCouloir), Longueur(monstreChambre, introChambre));
+        Essayer(() => { if (monstreCouloir != null) monstreCouloir.Jouer(introCouloir); }, "jouer l'intro du corridor");
+        Essayer(() => { if (monstreChambre != null) monstreChambre.Jouer(introChambre); }, "jouer l'intro de la chambre");
+        Essayer(() => Jouer(sonIntroCouloir), "jouer le son de l'intro du corridor");
+        Essayer(() => Jouer(sonIntroChambre), "jouer le son de l'intro de la chambre");
+        float dureeIntro = 0f;
+        Essayer(() => dureeIntro = Mathf.Max(Longueur(monstreCouloir, introCouloir), Longueur(monstreChambre, introChambre)), "mesurer l'intro");
+        float finIntro = Time.time + dureeIntro;
         while (Time.time < finIntro) yield return null;
 
         // Il est sorti par la porte : elle est fermée derrière lui (déjà faite si son intro a un event « Porte »).
@@ -705,6 +708,13 @@ public class MonstreDirecteur : MonoBehaviour
 
 
     // ======================= Outils =======================
+
+    /// <summary>Fait l'action; si elle plante, l'erreur va dans la Console mais l'intro continue (les lumières se rallument).</summary>
+    static void Essayer(Action action, string quoi)
+    {
+        try { action(); }
+        catch (Exception e) { Debug.LogError($"[Monstre] Erreur en voulant {quoi} : {e.Message}\n{e.StackTrace}"); }
+    }
 
     static bool SceneVisible()
     {
