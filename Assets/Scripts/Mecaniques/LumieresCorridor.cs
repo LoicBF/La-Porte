@@ -81,6 +81,24 @@ public class LumieresCorridor : MonoBehaviour
              "quand on bascule l'interrupteur. 0 = instantané.")]
     public float dureeTransitionCouleurs = 0.6f;
 
+    [Header("Calibrage de la poignée (jusqu'au bout du corridor)")]
+    [Tooltip("La valeur de la poignée tournée À FOND d'un côté (panneau opérateur → Poignée). Mesuré le 14 déc. : 0,49.\n" +
+             "La poignée physique ne va pas jusqu'à 1 : sans ça, la dernière lumière n'était jamais atteinte.")]
+    [Range(0.05f, 1f)] public float tourMaxPositif = 0.49f;
+
+    [Tooltip("La valeur de la poignée tournée À FOND de l'autre côté, SANS le signe moins. Mesuré le 14 déc. : -0,60 → 0,6.")]
+    [Range(0.05f, 1f)] public float tourMaxNegatif = 0.6f;
+
+    [Tooltip("COCHÉ : si la poignée va plus loin que ces valeurs (capteur qui bouge, autre potentiomètre),\n" +
+             "le maximum de ce côté grandit tout seul jusqu'à la valeur vue. Il ne rapetisse jamais.")]
+    public bool calibrageAuto = true;
+
+    [Tooltip("La dernière lumière est atteinte un peu AVANT le tour maximum (0,9 = à 90 %), pour l'avoir sans forcer la poignée.")]
+    [Range(0.5f, 1f)] public float atteindreLaFinA = 0.9f;
+
+    /// <summary>Le plus grand tour vu de chaque côté depuis le lancement (« static » : survit au rechargement de la scène).</summary>
+    static float tourMaxVuPositif, tourMaxVuNegatif;
+
     [Header("Scintillement (interrupteur fermé)")]
     [Tooltip("Interrupteur fermé : tourner la poignée fait scintiller les lumières à sa position.")]
     public bool scintillerSiFerme = true;
@@ -283,8 +301,22 @@ public class LumieresCorridor : MonoBehaviour
     /// </summary>
     float PositionVisee()
     {
-        float tour = Mathf.Abs(Capteurs.AnglePoignee);   // 0 = repos, 1 = tournée au maximum
-        return tour * (lumieres.Length - 1);
+        // Les deux sens avancent la zone vers le fond, chacun avec SON maximum (la poignée n'est pas symétrique).
+        float angle = Capteurs.AnglePoignee;
+        float tour = Mathf.Abs(angle);
+        bool positif = angle >= 0f;
+        float maximum = Mathf.Clamp(positif ? tourMaxPositif : tourMaxNegatif, 0.05f, 1f);
+        if (calibrageAuto)
+        {
+            float vu = positif ? tourMaxVuPositif : tourMaxVuNegatif;
+            if (tour > Mathf.Max(maximum, vu) + 0.03f)
+                Debug.Log($"[Corridor] Poignée : elle va plus loin que prévu ({angle:0.00}). Le bout du corridor suit.");
+            vu = Mathf.Max(vu, tour);
+            if (positif) tourMaxVuPositif = vu; else tourMaxVuNegatif = vu;
+            maximum = Mathf.Max(maximum, vu);
+        }
+        float fin = maximum * Mathf.Clamp(atteindreLaFinA, 0.5f, 1f);
+        return Mathf.Clamp01(tour / Mathf.Max(0.01f, fin)) * (lumieres.Length - 1);
     }
 
     /// <summary>

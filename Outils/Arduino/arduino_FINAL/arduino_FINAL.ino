@@ -63,7 +63,7 @@ const unsigned long resultDuration = 2000;
 // ---------- Electroaimant (D11) ----------
 // HIGH = electroaimant actif (porte verrouillee), LOW = desactive (porte libre)
 // Sequence apres le bon code : actif 21 s -> desactive 3 s -> reactive
-const unsigned long delaiAvantOuverture = 1000;  // 21 s
+const unsigned long delaiAvantOuverture = 21000;  // 21 s
 const unsigned long dureeOuverture = 3000;        // 3 s
 bool sequenceEnCours = false;
 bool aimantDesactive = false;
