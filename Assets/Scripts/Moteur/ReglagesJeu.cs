@@ -248,7 +248,8 @@ public class ReglagesJeu : MonoBehaviour
 
     /// <summary>
     /// Tire les têtes qui tombent, dans un ordre au hasard, et calcule le code qui va avec.
-    /// Appelé à chaque chargement de la scène : recommencer (ou rejouer une étape) = nouvelles têtes, nouveau code.
+    /// Appelé à chaque chargement de la scène. Ordre : le code de l'Arduino, sinon les têtes fixes, sinon au hasard.
+    /// Au hasard : recommencer (Ctrl+R) = nouvelles têtes, nouveau code; rejouer une étape (Ctrl+E, Ctrl+P) = le même code.
     /// </summary>
     public void ChoisirTetes()
     {
@@ -271,6 +272,17 @@ public class ReglagesJeu : MonoBehaviour
             return;
         }
 
+        // Le tirage de cette partie, s'il y en a déjà un : rejouer une étape (Ctrl+E, Ctrl+P, la liste) recharge la scène,
+        // mais c'est la même partie, donc le même code. Il est oublié seulement à une nouvelle partie (NouvellePartie).
+        if (TirageEncoreValide())
+        {
+            TetesTombees = (int[])tirageDeLaPartie.Clone();
+            CodeNumpad = "";
+            foreach (int place in TetesTombees) CodeNumpad += tetes[place].numero;
+            Debug.Log($"[Têtes] Même partie (étape rejouée) : {TexteTetesTombees()} → code {CodeNumpad} (gardé jusqu'à Ctrl+R)");
+            return;
+        }
+
         // Mélanger les places 0, 1, 2, 3, 4, puis garder les 2 premières.
         int[] melange = Melanger(tetes.Length);
 
@@ -288,7 +300,34 @@ public class ReglagesJeu : MonoBehaviour
             CodeNumpad += tetes[melange[i]].numero;
         }
 
+        tirageDeLaPartie = (int[])TetesTombees.Clone();
         Debug.Log($"[Têtes] Cette partie : {TexteTetesTombees()} → code {CodeNumpad}");
+    }
+
+    /// <summary>
+    /// Les têtes tirées au hasard pour la partie en cours (sans code de l'Arduino ni têtes fixes).
+    /// « static » : gardées quand la scène est rechargée pour rejouer une étape. null = pas encore tirées.
+    /// </summary>
+    static int[] tirageDeLaPartie;
+
+    /// <summary>
+    /// Une nouvelle partie commence (retour à l'écran titre : Ctrl+R, la fin, le jumpscare, l'inactivité) :
+    /// le prochain chargement de la scène tire de nouvelles têtes au hasard, donc un nouveau code.
+    /// Appelé par GestionnaireEtapes.AllerA(0). Le code de l'Arduino, lui, reste celui de l'Arduino.
+    /// </summary>
+    public static void NouvellePartie()
+    {
+        tirageDeLaPartie = null;
+    }
+
+    bool TirageEncoreValide()
+    {
+        if (tirageDeLaPartie == null || tirageDeLaPartie.Length != Mathf.Min(NombreDeTetesQuiTombent, tetes.Length)) return false;
+        foreach (int place in tirageDeLaPartie)
+        {
+            if (place < 0 || place >= tetes.Length) return false;
+        }
+        return true;
     }
 
     /// <summary>

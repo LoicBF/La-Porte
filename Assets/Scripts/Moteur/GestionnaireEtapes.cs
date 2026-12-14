@@ -136,7 +136,11 @@ public class GestionnaireEtapes : MonoBehaviour
     public void AllerA(int index)
     {
         Debug.Log($"[Étapes] Rechargement de la scène → étape {index}.");
-        if (index == 0) Capteurs.RemettreAZero();
+        if (index == 0)
+        {
+            Capteurs.RemettreAZero();
+            ReglagesJeu.NouvellePartie();   // nouvelle partie : nouvelles têtes au hasard (sans Arduino). Rejouer une étape les garde.
+        }
         etapeDemandee = index;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }

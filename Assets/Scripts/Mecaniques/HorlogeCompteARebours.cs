@@ -7,11 +7,14 @@ using UnityEngine.Rendering;
 /// de 02:00 à 00:00 (MonstreDirecteur).
 ///   - Avant que le monstre commence (écran titre, intro) : 02:00, fixe.
 ///   - Pendant ses avancées : le compte à rebours; les deux points clignotent.
-///   - À la victoire : elle s'arrête sur le temps qui restait. Temps fini : 00:00.
+///   - À la victoire : elle s'arrête sur le temps qui restait et CLIGNOTE (tout l'affichage), comme un réveil.
+///     Temps fini : 00:00.
 ///   - Changement d'étape par l'opérateur : elle reprend au bon temps (comme le monstre).
 ///
 /// À mettre sur l'écran noir de l'horloge faite dans Blender (« Horloge_Ecran », dans Couloir.fbx) :
 /// le menu « La Porte → Brancher l'horloge » le fait.
+/// L'horloge du CORRIDOR (« Horloge du corridor » dans la scène : sur le mur de gauche, tournée vers la caméra
+/// du corridor) utilise le même script, sur « Horloge_Corridor_Ecran » (« Camera Qui Regarde » = Corridor Camera).
 ///
 /// Les chiffres ne sont PAS des images : quand le jeu roule, ce script crée sur l'écran noir 4 chiffres de
 /// 7 segments (a à g) et les 2 points du « : », à la taille de l'écran. Un segment allumé est rouge et lumineux
@@ -49,11 +52,20 @@ public class HorlogeCompteARebours : MonoBehaviour
     [Tooltip("Les deux points clignotent pendant le compte à rebours (fixes le reste du temps).")]
     public bool deuxPointsClignotent = true;
 
+    [Header("Victoire")]
+    [Tooltip("Coché : quand on gagne (étape « 4 - Porte ouverte »), tout l'affichage clignote, arrêté sur le temps qui restait.")]
+    public bool clignoterALaVictoire = true;
+    [Tooltip("Clignotements par seconde, à la victoire.")]
+    [Range(0.5f, 6f)] public float vitesseClignotement = 2f;
+
     [Header("Branché par le menu « La Porte → Brancher l'horloge »")]
     [Tooltip("Le matériau des segments (PSXLit, avec émissif). Le script en fait ses copies allumée et éteinte.")]
     public Material materiauSegments;
-    [Tooltip("Le cadre gris. Les chiffres vont du côté de la caméra de la chambre; sans elle, à l'opposé du cadre.")]
+    [Tooltip("Le cadre gris. Les chiffres vont du côté de la caméra qui regarde l'horloge; sans elle, à l'opposé du cadre.")]
     public Transform cadre;
+    [Tooltip("La caméra qui regarde l'horloge : les chiffres vont de son côté.\n" +
+             "Vide = « Room Camera » (l'horloge de la chambre). L'horloge du corridor : « Corridor Camera ».")]
+    public Transform cameraQuiRegarde;
 
     // Les segments allumés de chaque chiffre (bits a b c d e f g, a à gauche). La 11e case = un tiret (g seul).
     static readonly int[] Motifs = { 0b1111110, 0b0110000, 0b1101101, 0b1111001, 0b0110011, 0b1011011, 0b1011111, 0b1110000, 0b1111111, 0b1111011, 0b0000001 };
@@ -135,9 +147,14 @@ public class HorlogeCompteARebours : MonoBehaviour
             Affiche = code < 0 ? "--:--" : $"{chiffresAffiches[0]}{chiffresAffiches[1]}:{chiffresAffiches[2]}{chiffresAffiches[3]}";
         }
 
+        // Victoire : tout s'éteint pendant la 2e moitié de chaque clignotement.
+        bool cache = clignoterALaVictoire && ConciergeFin.EtapeFinEnCours()
+                     && Mathf.Repeat(Time.unscaledTime * vitesseClignotement, 1f) >= 0.5f;
+        if (cache) deuxPoints = false;
+
         for (int i = 0; i < 4; i++)
         {
-            int motif = Motifs[chiffresAffiches[i]];
+            int motif = cache ? 0 : Motifs[chiffresAffiches[i]];
             bool zeroEteint = i == 0 && !zeroDevant && chiffresAffiches[0] == 0;
             for (int s = 0; s < 7; s++)
             {
@@ -233,12 +250,18 @@ public class HorlogeCompteARebours : MonoBehaviour
         }
         devant.Normalize();
 
-        // De quel côté vont les chiffres : vers la caméra de la chambre (l'horloge est là pour qu'on la voie).
+        // De quel côté vont les chiffres : vers la caméra qui la regarde (l'horloge est là pour qu'on la voie) :
+        // « Camera Qui Regarde », sinon la caméra de la chambre.
         // Sinon : à l'opposé du cadre gris, sinon du côté où regarde la face du maillage.
         if (cadre == null && transform.parent != null)
             cadre = transform.parent.name == "Horloge_Cadre" ? transform.parent : transform.parent.Find("Horloge_Cadre");
-        GameObject cameraChambre = GameObject.Find("Room Camera");
-        float sens = cameraChambre != null ? Vector3.Dot(devant, cameraChambre.transform.position - centre) : 0f;
+        Transform cameraVue = cameraQuiRegarde;
+        if (cameraVue == null)
+        {
+            GameObject cameraChambre = GameObject.Find("Room Camera");
+            if (cameraChambre != null) cameraVue = cameraChambre.transform;
+        }
+        float sens = cameraVue != null ? Vector3.Dot(devant, cameraVue.position - centre) : 0f;
         if (Mathf.Abs(sens) < 0.01f && cadre != null) sens = Vector3.Dot(devant, centre - CentreDe(cadre));
         if (Mathf.Abs(sens) < 0.0001f) sens = Vector3.Dot(devant, NormaleMoyenne(filtre.sharedMesh));
         if (sens < 0f) devant = -devant;

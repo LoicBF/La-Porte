@@ -12,6 +12,8 @@ using UnityEngine;
 /// la tête tombe, la corde la retient, elle rebondit un peu et se balance (physique : Rigidbody + SpringJoint).
 ///
 /// Heurtoir : chaque coup pousse les têtes et les fait tourner, pour voir leurs détails.
+/// Face à la caméra : les têtes regardent la caméra du corridor et ne tournent pas de plus de « Rotation Max » (45°)
+/// de chaque côté, pour qu'on ne les voie jamais de dos; après un coup, elles reviennent doucement face à la caméra.
 ///
 ///   - Les emplacements sont des objets vides : c'est là que la corde est attachée (au-dessus du plafond,
 ///     sous la ventilation : une tête est cachée jusqu'à ce qu'elle tombe).
@@ -67,6 +69,20 @@ public class TetesQuiTombent : MonoBehaviour
     [Tooltip("Vitesse de rotation (tours/s) donnée autour de la corde par un coup de heurtoir, pour voir les côtés.")]
     public float rotationHeurtoir = 0.4f;
 
+    [Header("Face à la caméra")]
+    [Tooltip("Les têtes regardent la caméra du corridor : elles peuvent tourner sur elles-mêmes de ce nombre de degrés,\n" +
+             "de chaque côté, mais pas plus (pour qu'on ne les voie jamais de dos). 180 = aucune limite.")]
+    [Range(0f, 180f)] public float rotationMax = 45f;
+
+    [Tooltip("Ramène doucement chaque tête face à la caméra après un coup de heurtoir. 0 = elle reste où elle s'est arrêtée.")]
+    public float rappelVersCamera = 3f;
+
+    [Tooltip("Arrivée au bout (« Rotation Max »), la tête repart dans l'autre sens avec cette part de sa vitesse. 0 = elle s'arrête net.")]
+    [Range(0f, 1f)] public float rebondALaLimite = 0.3f;
+
+    [Tooltip("La caméra que les têtes regardent. Vide = « Corridor Camera ».")]
+    public Transform cameraCorridor;
+
     [Header("Remontée (étape « 4 - Porte ouverte »)")]
     [Tooltip("Durée (secondes) de la remontée d'une tête dans la ventilation, tirée par sa corde.")]
     public float dureeRemontee = 4f;
@@ -98,6 +114,7 @@ public class TetesQuiTombent : MonoBehaviour
         public Vector3 pointDAttache;  // le dessus de la tête, dans le repère de la tête
         public LineRenderer corde;
         public bool lachee;
+        public Vector3 faceLocale;     // le côté du visage, dans le repère de la tête (le prefab regarde la caméra)
     }
 
     readonly List<TeteCreee> tetes = new List<TeteCreee>();
@@ -148,7 +165,69 @@ public class TetesQuiTombent : MonoBehaviour
 
     void Start()
     {
+        TrouverCamera();
         Creer();
+    }
+
+    void TrouverCamera()
+    {
+        if (cameraCorridor != null) return;
+        GameObject objet = GameObject.Find("Corridor Camera");
+        if (objet != null) cameraCorridor = objet.transform;
+    }
+
+    /// <summary>Chaque pas de physique : les têtes pendues restent face à la caméra, à « Rotation Max » degrés près.</summary>
+    void FixedUpdate()
+    {
+        if (cameraCorridor == null || rotationMax >= 180f) return;
+        foreach (TeteCreee tete in tetes)
+        {
+            if (!tete.lachee || tete.corps == null || tete.corps.isKinematic) continue;
+            GarderFaceACamera(tete);
+        }
+    }
+
+    /// <summary>
+    /// Seulement la rotation sur elle-même (autour de la verticale) est limitée : le balancement et les petites
+    /// inclinaisons de la corde ne changent pas. Au-delà de la limite, la tête est remise à la limite et repart dans l'autre sens.
+    /// </summary>
+    void GarderFaceACamera(TeteCreee tete)
+    {
+        Rigidbody corps = tete.corps;
+        Vector3 face = Vector3.ProjectOnPlane(corps.rotation * tete.faceLocale, Vector3.up);
+        Vector3 versCamera = Vector3.ProjectOnPlane(cameraCorridor.position - corps.worldCenterOfMass, Vector3.up);
+        if (face.sqrMagnitude < 1e-4f || versCamera.sqrMagnitude < 1e-4f) return;   // tête presque à l'horizontale : rien à mesurer
+
+        float angle = Vector3.SignedAngle(versCamera, face, Vector3.up);   // > 0 : tournée dans le sens des aiguilles d'une montre
+
+        if (rappelVersCamera > 0f)
+            corps.AddTorque(Vector3.up * (-angle * Mathf.Deg2Rad * rappelVersCamera), ForceMode.Acceleration);
+
+        if (Mathf.Abs(angle) <= rotationMax) return;
+
+        float exces = angle - Mathf.Sign(angle) * rotationMax;
+        corps.rotation = Quaternion.AngleAxis(-exces, Vector3.up) * corps.rotation;
+
+        Vector3 vitesse = corps.angularVelocity;
+        if (vitesse.y * angle > 0f) vitesse.y = -vitesse.y * rebondALaLimite;   // elle tournait vers l'extérieur : elle repart
+        corps.angularVelocity = vitesse;
+    }
+
+    /// <summary>Tourne la tête (autour de la verticale) pour que son visage regarde la caméra. Rien si pas de caméra.</summary>
+    void TournerVersCamera(TeteCreee tete)
+    {
+        TrouverCamera();
+        if (cameraCorridor == null) return;
+        Transform objet = tete.objet.transform;
+        Vector3 centre = objet.position + tete.versLeCentre;
+        Vector3 face = Vector3.ProjectOnPlane(objet.rotation * tete.faceLocale, Vector3.up);
+        Vector3 versCamera = Vector3.ProjectOnPlane(cameraCorridor.position - centre, Vector3.up);
+        if (face.sqrMagnitude < 1e-4f || versCamera.sqrMagnitude < 1e-4f) return;
+
+        Quaternion tour = Quaternion.AngleAxis(Vector3.SignedAngle(face, versCamera, Vector3.up), Vector3.up);
+        objet.rotation = tour * objet.rotation;
+        objet.position = centre - tour * tete.versLeCentre;   // elle tourne autour de son centre
+        tete.versLeCentre = tour * tete.versLeCentre;
     }
 
     void LateUpdate()
@@ -295,6 +374,7 @@ public class TetesQuiTombent : MonoBehaviour
     /// <summary>Montre la tête, centrée sur ce point, et l'attache à sa corde. La physique fait le reste.</summary>
     void Apparaitre(TeteCreee tete, Vector3 centre)
     {
+        TournerVersCamera(tete);   // elle part face à la caméra
         tete.objet.transform.position = centre - tete.versLeCentre;
         tete.objet.SetActive(true);
         tete.lachee = true;
@@ -390,6 +470,16 @@ public class TetesQuiTombent : MonoBehaviour
             Bounds bornes = Bornes(objet.transform);
             Vector3 dessus = bornes.center + Vector3.up * bornes.extents.y;
 
+            // Le visage : le prefab regarde la caméra du corridor (les têtes sont tournées de 180°, visage vers la caméra).
+            // Sans caméra : le devant du modèle (+Z, le côté de la moustache).
+            TrouverCamera();
+            Vector3 face = Vector3.forward;
+            if (cameraCorridor != null)
+            {
+                Vector3 versCamera = Vector3.ProjectOnPlane(cameraCorridor.position - bornes.center, Vector3.up);
+                if (versCamera.sqrMagnitude > 1e-4f) face = Quaternion.Inverse(objet.transform.rotation) * versCamera.normalized;
+            }
+
             tetes.Add(new TeteCreee
             {
                 objet = objet,
@@ -399,6 +489,7 @@ public class TetesQuiTombent : MonoBehaviour
                 demiHauteur = bornes.extents.y,
                 pointDAttache = objet.transform.InverseTransformPoint(dessus),
                 corde = corps != null ? CreerCorde(objet.name) : null,
+                faceLocale = face,
             });
 
             objet.SetActive(false);   // cachée jusqu'à sa chute
