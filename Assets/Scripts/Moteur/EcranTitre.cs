@@ -20,6 +20,23 @@ using UnityEngine.UI;
 /// </summary>
 public class EcranTitre : MonoBehaviour
 {
+    /// <summary>
+    /// L'écran titre AVEC les pastilles des deux joueurs (rempli par EtapeAttente) : leurs noms, les textes possibles,
+    /// et la taille et la couleur du logo, du texte et des noms sur cet écran-là.
+    /// </summary>
+    public class Joueurs
+    {
+        public string[] etiquettes = { "Vous", "L'autre joueur" };
+        /// <summary>Tous les textes que l'écran pourra montrer (ChangerTexte) : la place est réservée pour le plus long.</summary>
+        public string[] textesAMesurer;
+        public float echelleLogo = 1f;          // le logo, par rapport à « Taille Logo »
+        public float echelleTexte = 1f;         // le texte, par rapport à « Taille Texte »
+        public float echelleEtiquettes = 0.7f;  // les noms sous les pastilles, par rapport au texte
+        public float margeOeillet = -1f;        // remplace « Marge Oeillet » sur cet écran (négatif = celle des réglages)
+        public Color couleurTexte = new Color(1f, 0.8f, 0.25f, 1f);
+        public Color couleurEtiquettes = Color.white;
+    }
+
     /// <summary>Les réglages, remplis par EtapeAttente (c'est là qu'on les change, dans l'Inspector).</summary>
     [System.Serializable]
     public class Reglages
@@ -82,6 +99,17 @@ public class EcranTitre : MonoBehaviour
     readonly RectTransform[] logos = new RectTransform[4];
     readonly Text[] textes = new Text[4];
 
+    // Les indicateurs des deux joueurs (écran titre seulement), sous le texte : [écran, 0 = « Vous » / 1 = « L'autre joueur »].
+    /// <summary>Les écrans des joueurs, pour ChangerTexte : 0 = la chambre (visiteur), 1 = le corridor (locataire).</summary>
+    public const int Chambre = 0, Corridor = 1;
+    static readonly Color CouleurPasPret = new Color(0.80f, 0.16f, 0.16f, 1f);
+    static readonly Color CouleurPret = new Color(0.20f, 0.90f, 0.35f, 1f);
+    Joueurs joueurs;               // null = pas de pastilles (ex. l'écran de fin)
+    readonly Image[,] pastilles = new Image[4, 2];
+    readonly Image[,] halos = new Image[4, 2];
+    readonly bool[,] prets = new bool[4, 2];
+    static Sprite disque, disqueDoux;
+
     float coup;             // petit battement en plus quand un des deux joueurs fait sa part (0 à 1)
     float debutFondu = -1f;
     float debutApparition = -1f;
@@ -99,15 +127,17 @@ public class EcranTitre : MonoBehaviour
     /// <summary>
     /// Crée l'écran. « enFondu » : il apparaît en fondu par-dessus la scène (l'écran de fin).
     /// « sansLogo » : pas de logo ni de titre, le texte seul au milieu de l'écran (l'écran de fin).
+    /// « joueurs » : les pastilles des deux joueurs (voir Joueurs) ; null = pas de pastilles.
     /// </summary>
     public static EcranTitre Creer(Reglages reglages, string nom = "Écran titre (créé par 0 - Attente des joueurs)",
-                                   bool enFondu = false, bool sansLogo = false)
+                                   bool enFondu = false, bool sansLogo = false, Joueurs joueurs = null)
     {
         RetirerLesApercus(null);   // un aperçu de l'éditeur ne doit jamais rester par-dessus le vrai écran
         var objet = new GameObject(nom);
         var ecran = objet.AddComponent<EcranTitre>();
         ecran.reglages = reglages;
         ecran.sansLogo = sansLogo;
+        ecran.joueurs = joueurs;
         ecran.Construire();
         if (enFondu) ecran.Apparaitre();
         return ecran;
@@ -122,7 +152,8 @@ public class EcranTitre : MonoBehaviour
     /// Ne fait rien en Play. L'aperçu n'est jamais enregistré dans la scène.
     /// Filet de sécurité : toutes les 0,25 s, un aperçu dont le propriétaire ne le veut plus est retiré (VerifierLesApercus).
     /// </summary>
-    public static void MontrerApercu(MonoBehaviour proprietaire, Reglages reglages, string texte, bool sansLogo, bool afficher)
+    public static void MontrerApercu(MonoBehaviour proprietaire, Reglages reglages, string texte, bool sansLogo, bool afficher,
+                                     Joueurs joueurs = null)
     {
         if (proprietaire == null) return;
         RetirerLesApercus(proprietaire);
@@ -138,6 +169,7 @@ public class EcranTitre : MonoBehaviour
             ecran.proprietaireApercu = proprietaire;
             ecran.reglages = reglages;
             ecran.sansLogo = sansLogo;
+            ecran.joueurs = joueurs;
             ecran.Construire();
             foreach (Transform enfant in objet.GetComponentsInChildren<Transform>(true)) enfant.gameObject.hideFlags = HideFlags.DontSave;
         }
@@ -261,6 +293,29 @@ public class EcranTitre : MonoBehaviour
         }
     }
 
+    /// <summary>Change le texte d'UN SEUL écran (Chambre = visiteur, Corridor = locataire) et de son aperçu.</summary>
+    public void ChangerTexte(int ecran, string nouveau)
+    {
+        for (int i = ecran; i < textes.Length; i += 2)
+        {
+            if (textes[i] != null && textes[i].text != nouveau) textes[i].text = nouveau;
+        }
+    }
+
+    /// <summary>
+    /// Les pastilles des deux joueurs : vertes = prêt, rouges = pas encore. Chaque écran montre « Vous » à gauche
+    /// et « L'autre joueur » à droite (sur l'écran de la chambre, « Vous » = le visiteur).
+    /// </summary>
+    public void MontrerJoueurs(bool visiteurPret, bool locatairePret)
+    {
+        for (int e = 0; e < 4; e++)
+        {
+            bool chambre = e % 2 == Chambre;
+            prets[e, 0] = chambre ? visiteurPret : locatairePret;
+            prets[e, 1] = chambre ? locatairePret : visiteurPret;
+        }
+    }
+
     /// <summary>Fondu vers la scène sur les deux écrans des joueurs, puis l'écran titre se détruit.</summary>
     public void Disparaitre()
     {
@@ -319,7 +374,7 @@ public class EcranTitre : MonoBehaviour
 
             // Le logo, au centre. Sur l'écran de fin, il est créé (pour mesurer sa largeur) mais caché :
             // le texte de fin a ainsi EXACTEMENT la même taille et la même largeur que celui de l'écran titre.
-            float hauteur = 1080f * reglages.tailleLogo / 100f * taille;
+            float hauteur = 1080f * reglages.tailleLogo / 100f * taille * (joueurs != null ? Mathf.Max(0.1f, joueurs.echelleLogo) : 1f);
             float largeurLogo;   // largeur VISIBLE du logo : le texte ne la dépasse pas
             float demiLogo;      // du centre du logo au bas de ce qu'on voit
             if (logo != null)
@@ -350,18 +405,78 @@ public class EcranTitre : MonoBehaviour
 
             // Le petit texte : même taille de police sur l'écran titre et l'écran de fin.
             // Écran titre : JUSTE SOUS le logo. Écran de fin : au milieu de l'écran.
-            int tailleTexte = Mathf.Max(8, Mathf.RoundToInt(reglages.tailleTexte * 2.2f * taille));
+            // Avec les pastilles : le texte est plus gros et en couleur (c'est la consigne que le joueur doit lire).
+            float echelleTexte = joueurs != null ? Mathf.Max(0.3f, joueurs.echelleTexte) : 1f;
+            int tailleTexte = Mathf.Max(8, Mathf.RoundToInt(reglages.tailleTexte * 2.2f * taille * echelleTexte));
             var texte = textes[ecran] = CreerTexte("Texte", contenu, police, reglages.texte,
-                                                   tailleTexte, reglages.couleurTexte);
+                                                   tailleTexte, joueurs != null ? joueurs.couleurTexte : reglages.couleurTexte);
             texte.alignment = sansLogo ? TextAnchor.MiddleCenter : TextAnchor.UpperCenter;
             RectTransform zone = texte.rectTransform;
             zone.anchorMin = zone.anchorMax = new Vector2(0.5f, 0.5f);
             float ecart = hauteur * 0.08f;   // entre le bas du logo et le texte (le logo grossit un peu en battant)
 
+            // Les pastilles des deux joueurs, SOUS le texte : « Vous » et « L'autre joueur », rouges puis vertes.
+            RectTransform rangee = null;
+            float hauteurJoueurs = 0f, largeurJoueurs = 0f;
+            float ecartJoueurs = tailleTexte * 0.8f;
+            if (joueurs != null && joueurs.etiquettes != null && joueurs.etiquettes.Length >= 2 && !sansLogo)
+            {
+                float diametre = tailleTexte * 1.2f;
+                int tailleEtiquette = Mathf.Max(8, Mathf.RoundToInt(tailleTexte * Mathf.Max(0.2f, joueurs.echelleEtiquettes)));
+                rangee = (RectTransform)new GameObject("Joueurs", typeof(RectTransform)).transform;
+                rangee.SetParent(contenu, false);
+                rangee.anchorMin = rangee.anchorMax = new Vector2(0.5f, 0.5f);
+                rangee.pivot = new Vector2(0.5f, 1f);
+
+                float yPastille = -diametre * 0.9f;                   // de la place en haut pour le halo
+                float yEtiquette = yPastille - diametre * 0.85f;      // le nom, sous la pastille
+                float largeurEtiquette = 0f;
+                float sommeEtiquettes = 0f;
+                var noms = new Text[2];
+                for (int j = 0; j < 2; j++)
+                {
+                    Image halo = halos[ecran, j] = CreerEnfant<Image>($"Halo {j}", rangee);
+                    Image pastille = pastilles[ecran, j] = CreerEnfant<Image>($"Pastille {j}", rangee);
+                    halo.sprite = Disque(true);
+                    pastille.sprite = Disque(false);
+                    halo.raycastTarget = pastille.raycastTarget = false;
+                    halo.color = new Color(CouleurPret.r, CouleurPret.g, CouleurPret.b, 0f);
+                    pastille.color = CouleurPasPret;
+                    halo.rectTransform.sizeDelta = Vector2.one * diametre * 1.9f;
+                    pastille.rectTransform.sizeDelta = Vector2.one * diametre;
+
+                    Text nom = noms[j] = CreerTexte($"Étiquette {j}", rangee, police, joueurs.etiquettes[j], tailleEtiquette, joueurs.couleurEtiquettes);
+                    nom.horizontalOverflow = HorizontalWrapMode.Overflow;
+                    nom.alignment = TextAnchor.UpperCenter;
+                    largeurEtiquette = Mathf.Max(largeurEtiquette, nom.preferredWidth);
+                    sommeEtiquettes += Mathf.Max(nom.preferredWidth, diametre * 1.9f);
+                }
+
+                // Entre les centres des deux colonnes : juste assez pour que les deux noms ne se touchent pas.
+                float espace = Mathf.Max(diametre * 2.6f, sommeEtiquettes * 0.5f + tailleEtiquette * 1.2f);
+                for (int j = 0; j < 2; j++)
+                {
+                    float x = (j == 0 ? -0.5f : 0.5f) * espace;
+                    foreach (RectTransform rond in new[] { halos[ecran, j].rectTransform, pastilles[ecran, j].rectTransform })
+                    {
+                        rond.anchorMin = rond.anchorMax = new Vector2(0.5f, 1f);
+                        rond.pivot = new Vector2(0.5f, 0.5f);
+                        rond.anchoredPosition = new Vector2(x, yPastille);
+                    }
+                    RectTransform zoneNom = noms[j].rectTransform;
+                    zoneNom.anchorMin = zoneNom.anchorMax = zoneNom.pivot = new Vector2(0.5f, 1f);
+                    zoneNom.sizeDelta = new Vector2(largeurEtiquette + tailleEtiquette, tailleEtiquette * 1.4f);
+                    zoneNom.anchoredPosition = new Vector2(x, yEtiquette);
+                }
+                hauteurJoueurs = -yEtiquette + tailleEtiquette * 1.4f;
+                largeurJoueurs = espace + Mathf.Max(largeurEtiquette, diametre * 1.9f);
+                rangee.sizeDelta = new Vector2(largeurJoueurs, hauteurJoueurs);
+            }
+
             // L'œillet : un cercle au centre de l'écran. « Marge Oeillet » garde un vide le long du bord, ce qui reste
             // est la place UTILE. Les lignes du texte font « Largeur Lignes » de cette place (il passe à la ligne).
             float zoneOeillet = Mathf.Clamp(reglages.zoneOeillet, 0.2f, 1f);
-            float marge = Mathf.Clamp(reglages.margeOeillet, 0f, 0.35f);
+            float marge = Mathf.Clamp(MargeOeillet, 0f, 0.35f);
             float fractionLignes = Mathf.Clamp(reglages.largeurLignes, 0.3f, 1f);
             bool avecOeillet = zoneOeillet < 1f;
             float utile = 1080f * zoneOeillet * (1f - 2f * marge);
@@ -378,10 +493,16 @@ public class EcranTitre : MonoBehaviour
             {
                 float largeurTexte = lignesVoulues / reduction;
                 zone.sizeDelta = new Vector2(largeurTexte, 4000f);
-                hauteurTexte = Mathf.Max(texte.preferredHeight, tailleTexte);
+                float largeurMesuree = Mesurer(texte, out float hauteurMesuree);   // le plus long des textes possibles
+                hauteurTexte = Mathf.Max(hauteurMesuree, tailleTexte);
 
-                float largeurBloc = Mathf.Min(Mathf.Max(texte.preferredWidth, 1f), largeurTexte);
+                float largeurBloc = Mathf.Min(Mathf.Max(largeurMesuree, 1f), largeurTexte);
                 float hauteurBloc = hauteurTexte;
+                if (rangee != null)
+                {
+                    largeurBloc = Mathf.Max(largeurBloc, largeurJoueurs);
+                    hauteurBloc += ecartJoueurs + hauteurJoueurs;
+                }
                 if (!sansLogo)
                 {
                     largeurBloc = Mathf.Max(largeurBloc, largeurLogo * battement);
@@ -403,12 +524,15 @@ public class EcranTitre : MonoBehaviour
             else
             {
                 // Le logo et le texte forment un bloc, centré sur l'écran.
-                float bloc = 2f * demiLogo + ecart + hauteurTexte;
+                // Le logo, le texte et les pastilles forment un bloc, centré sur l'écran.
+                float joueurs = rangee != null ? ecartJoueurs + hauteurJoueurs : 0f;
+                float bloc = 2f * demiLogo + ecart + hauteurTexte + joueurs;
                 float yLogo = bloc * 0.5f - demiLogo;
                 logos[ecran].anchoredPosition = new Vector2(0f, yLogo);
 
                 zone.pivot = new Vector2(0.5f, 1f);
                 zone.anchoredPosition = new Vector2(0f, yLogo - demiLogo - ecart);
+                if (rangee != null) rangee.anchoredPosition = new Vector2(0f, yLogo - demiLogo - ecart - hauteurTexte - ecartJoueurs);
             }
             contenu.localScale = new Vector3(reduction, reduction, 1f);
         }
@@ -432,6 +556,13 @@ public class EcranTitre : MonoBehaviour
             canvases[copie] = canvas;
             groupes[copie] = canvas.GetComponent<CanvasGroup>();
             textes[copie] = canvas.transform.Find("Contenu/Texte").GetComponent<Text>();
+            for (int j = 0; j < 2; j++)
+            {
+                Transform pastille = canvas.transform.Find($"Contenu/Joueurs/Pastille {j}");
+                Transform halo = canvas.transform.Find($"Contenu/Joueurs/Halo {j}");
+                if (pastille != null) pastilles[copie, j] = pastille.GetComponent<Image>();
+                if (halo != null) halos[copie, j] = halo.GetComponent<Image>();
+            }
             if (logos[ecran] != null) logos[copie] = (RectTransform)canvas.transform.Find("Contenu/" + logos[ecran].name);
             ActiverEcrans.MontrerDansApercu(canvas, ecran == 0 ? ActiverEcrans.Role.Chambre : ActiverEcrans.Role.Corridor);
         }
@@ -461,6 +592,24 @@ public class EcranTitre : MonoBehaviour
         foreach (RectTransform logo in logos)
         {
             if (logo != null) logo.localScale = new Vector3(taille, taille, 1f);
+        }
+
+        // Les pastilles des joueurs glissent vers le vert (prêt) ou le rouge ; le halo vert bat avec le cœur.
+        float vitesse = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 10f);
+        float lueur = 0.2f + 0.2f * Mathf.Clamp01(Battement(phase));
+        for (int e = 0; e < 4; e++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                Image pastille = pastilles[e, j];
+                if (pastille == null) continue;
+                pastille.color = Color.Lerp(pastille.color, prets[e, j] ? CouleurPret : CouleurPasPret, vitesse);
+                Image halo = halos[e, j];
+                if (halo == null) continue;
+                Color couleur = halo.color;
+                couleur.a = Mathf.Lerp(couleur.a, prets[e, j] ? lueur : 0f, vitesse);
+                halo.color = couleur;
+            }
         }
 
         // Le fondu d'apparition (l'écran de fin arrive par-dessus la scène).
@@ -529,7 +678,7 @@ public class EcranTitre : MonoBehaviour
         const float cote = 2400f;   // un carré plus grand que l'écran (1920 × 1080), centré
         const int resolution = 512;
         float rayon = 0.5f * 1080f * Mathf.Clamp(reglages.zoneOeillet, 0.2f, 1f) / cote * resolution;   // en pixels de la texture
-        float rayonUtile = rayon * (1f - 2f * Mathf.Clamp(reglages.margeOeillet, 0f, 0.35f));            // la marge (cercle pâle)
+        float rayonUtile = rayon * (1f - 2f * Mathf.Clamp(MargeOeillet, 0f, 0.35f));            // la marge (cercle pâle)
         float centre = resolution * 0.5f;
         float trait = 1.5f;
         var bordUtile = new Color32(255, 60, 60, 80);
@@ -570,6 +719,61 @@ public class EcranTitre : MonoBehaviour
         zone.anchorMin = zone.anchorMax = zone.pivot = new Vector2(0.5f, 1f);
         zone.sizeDelta = new Vector2(1800f, 60f);
         zone.anchoredPosition = new Vector2(0f, -20f);
+    }
+
+    /// <summary>Le vide le long du bord de l'œillet : celui des pastilles s'il est donné, sinon « Marge Oeillet ».</summary>
+    float MargeOeillet => joueurs != null && joueurs.margeOeillet >= 0f ? joueurs.margeOeillet : reglages.margeOeillet;
+
+    /// <summary>La largeur (et la hauteur) du texte le plus grand parmi le texte actuel et « Textes A Mesurer ».</summary>
+    float Mesurer(Text texte, out float hauteur)
+    {
+        float largeur = texte.preferredWidth;
+        hauteur = texte.preferredHeight;
+        if (joueurs == null || joueurs.textesAMesurer == null) return largeur;
+
+        string actuel = texte.text;
+        foreach (string possible in joueurs.textesAMesurer)
+        {
+            if (string.IsNullOrEmpty(possible)) continue;
+            texte.text = possible;
+            largeur = Mathf.Max(largeur, texte.preferredWidth);
+            hauteur = Mathf.Max(hauteur, texte.preferredHeight);
+        }
+        texte.text = actuel;
+        return largeur;
+    }
+
+    /// <summary>Un disque blanc (net, ou doux pour le halo), fabriqué une seule fois : la forme des pastilles.</summary>
+    static Sprite Disque(bool doux)
+    {
+        Sprite deja = doux ? disqueDoux : disque;
+        if (deja != null) return deja;
+
+        const int cote = 128;
+        var texture = new Texture2D(cote, cote, TextureFormat.RGBA32, false)
+        {
+            name = doux ? "Halo (pastilles)" : "Disque (pastilles)",
+            hideFlags = HideFlags.DontSave,
+            wrapMode = TextureWrapMode.Clamp,
+        };
+        var pixels = new Color32[cote * cote];
+        float centre = cote * 0.5f, rayon = cote * 0.5f - 1f;
+        for (int y = 0; y < cote; y++)
+        {
+            for (int x = 0; x < cote; x++)
+            {
+                float d = Mathf.Sqrt((x + 0.5f - centre) * (x + 0.5f - centre) + (y + 0.5f - centre) * (y + 0.5f - centre));
+                float a = doux ? Mathf.Pow(Mathf.Clamp01(1f - d / rayon), 2f) : Mathf.Clamp01(rayon - d + 0.5f);
+                pixels[y * cote + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+            }
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+
+        var sprite = Sprite.Create(texture, new Rect(0f, 0f, cote, cote), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        sprite.hideFlags = HideFlags.DontSave;
+        if (doux) disqueDoux = sprite; else disque = sprite;
+        return sprite;
     }
 
     static T CreerEnfant<T>(string nom, Transform parent) where T : Component
