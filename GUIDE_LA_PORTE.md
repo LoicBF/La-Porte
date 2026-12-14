@@ -208,7 +208,7 @@ Relancer le menu **recalcule le trajet** (par exemple après avoir déplacé la 
 | 3 | Code du numpad | Le locataire décrit les têtes, dans l'ordre où elles sont tombées. Le visiteur trouve leurs numéros sur les journaux tombés : à la lumière il reconnaît les visages, dans le noir (interrupteur levé) il lit le numéro phosphorescent peint sur chaque visage. Il entre le code. **Le code change à chaque partie** : Unity l'envoie à TouchDesigner, qui le vérifie. Aucun texte n'est affiché : seulement des bips (bon / mauvais code). | TouchDesigner envoie « bon code » | Rien à remettre |
 | 4 | Porte ouverte | **Coupure de courant : le monstre disparaît** (si le bon code arrive avant la fin du temps du monstre). Puis les têtes remontent dans la ventilation, la clé tombe et le concierge vient la glisser dans la fente de la porte (voir « Les têtes » et « Le son »). Bips de fin. Envoi OSC de la serrure si une adresse est remplie (vide pour l'instant). Quand le concierge est reparti : l'**écran de fin** « Utilisez la clé pour ouvrir la porte et finir l'expérience » (voir « L'écran de fin ») | **15 s** après l'écran de fin, l'expérience recommence à l'écran titre | — |
 
-**Le temps est limité** : si le bon code n'est pas entré avant la fin du temps du monstre (**2 ou 4 minutes** après son intro, au choix de l'opérateur : voir « La durée de l'expérience » plus bas), **jumpscare** sur les deux écrans, puis l'expérience recommence au début (voir « Le monstre »). L'**horloge de la chambre** montre ce temps (section 10, « L'horloge de la chambre »).
+**Le temps est limité** : si le bon code n'est pas entré avant la fin du temps du monstre (**2 ou 4 minutes** après son intro, au choix de l'opérateur : voir « La durée de l'expérience » plus bas), **jumpscare** sur les deux écrans, puis l'expérience recommence au début (voir « Le monstre »). L'**horloge de la chambre** et celle **du corridor** montrent ce temps (section 10, « L'horloge de la chambre » et « L'horloge du corridor »).
 
 ### La durée de l'expérience (2 ou 4 minutes)
 
@@ -234,7 +234,7 @@ Le monstre de Loïc (`Assets/Model/Monstre.fbx`) joue sur les deux écrans en m�
 | **Victoire** (bon code avant la fin) | Les lumières clignotent et s'éteignent **3 s**; elles se rallument : **le monstre a disparu**. Puis la fin habituelle (têtes, clé, concierge) |
 | **Temps fini** (une avancée après la 4e : 2 min, ou 4 min) | Les lumières **clignotent et s'éteignent, et ne se rallument pas**. **3 s** plus tard, dans le noir : **jumpscare** sur les deux écrans (le monstre surgit dans une boîte noire, son `jumpscare`, les deux enceintes), puis l'expérience recommence au début |
 
-**La coupure de courant** (intro, victoire, temps fini, marqueurs `evt_lumiere` de Loïc) se passe **dans la scène** (`Coupure`, créé tout seul) : toutes les lumières (Light) clignotent et s'éteignent pour vrai, les plafonniers, l'ampoule de la lampe et celle du ventilateur aussi. L'horloge de la chambre reste allumée, et le tableau phosphorescent se met à briller dans le noir. Les **aperçus du panneau debug** montrent donc la même chose que les écrans des joueurs, **jumpscare compris** (ils suivent les caméras du jumpscare quand elles remplacent celles des joueurs). Les lumières sont baissées seulement au moment du rendu : dans l'Inspector, leur *Intensity* ne bouge pas pendant une coupure.
+**La coupure de courant** (intro, victoire, temps fini, marqueurs `evt_lumiere` de Loïc) se passe **dans la scène** (`Coupure`, créé tout seul) : toutes les lumières (Light) clignotent et s'éteignent pour vrai, les plafonniers, l'ampoule de la lampe et celle du ventilateur aussi. Les horloges (chambre et corridor) restent allumées, et le tableau phosphorescent se met à briller dans le noir. Les **aperçus du panneau debug** montrent donc la même chose que les écrans des joueurs, **jumpscare compris** (ils suivent les caméras du jumpscare quand elles remplacent celles des joueurs). Les lumières sont baissées seulement au moment du rendu : dans l'Inspector, leur *Intensity* ne bouge pas pendant une coupure.
 
 **L'intro ne joue qu'au début de l'expérience** (après l'écran titre). Quand l'opérateur change d'étape :
 
@@ -349,11 +349,15 @@ Réglages sur `Jeu → 0 - Attente des joueurs` :
 
 Le même écran que l'écran titre (fond noir, le logo qui bat), avec le texte **« Utilisez la clé pour ouvrir la porte et finir l'expérience »**, sur les deux écrans.
 
-1. Le bon code : le monstre disparaît dans une coupure de courant, les têtes remontent, la clé tombe, le concierge la glisse dans la fente de la porte, puis **repart**.
+1. Le bon code : le monstre disparaît dans une coupure de courant, puis des **confettis** tombent du plafond de la chambre. Les têtes remontent, la clé tombe, le concierge la glisse dans la fente de la porte, puis **repart**.
 2. **1 s** après son départ, l'écran de fin arrive en **fondu** (2,5 s) par-dessus la scène.
 3. **15 s** plus tard, l'expérience recommence à l'**écran titre** : seul le texte change, le logo reste à sa place.
 
 Les objets sont en pause pendant l'écran de fin (comme pendant l'écran titre). Le panneau opérateur affiche le temps avant le retour à l'écran titre. Si le concierge reste bloqué, l'écran de fin arrive quand même 60 s après le bon code.
+
+**Les confettis (chambre).** L'objet `Confettis de la chambre`, juste au-dessus du plafond de la chambre (`ConfettisFin`) : 0,5 s après la coupure de courant (*Attente*), environ 400 confettis de couleur sortent du plafond **petit à petit** pendant 3 s (*Etalement* : quelques-uns, puis de plus en plus, puis ça se calme). Ils tournoient, se posent sur le sol et disparaissent après 9 à 14 s. Le script construit les particules lui-même. Autres réglages : *Nombre*, *Zone* (largeur × profondeur), *Taille*, *Gravite* (plus petit = ils flottent plus longtemps), *Hauteur Sol*, *Duree*, *Couleurs*. Le matériau `Assets/Materials/Confettis` est un PSXLit opaque, sans éclairage, visible des deux côtés. Si on les voit apparaître dans l'air : monter l'objet (Y) au-dessus du plafond.
+
+**Le concierge arrive avec la clé.** Ses points `depart` et `sortie` sont juste hors de l'image (X = 3,8) : il n'apparaît pas d'un coup. Il se met à marcher dès que la clé tombe (*Attente Avant D Entrer* = 0), à 1,5 m/s (*Vitesse Marche*), et arrive devant la clé environ 2 s plus tard. S'il apparaît encore d'un coup : `depart` un peu plus à droite (X plus grand). S'il arrive trop tard : un peu plus à gauche (mais pas dans l'image).
 
 Réglages sur `Jeu → 4 - Porte ouverte` :
 
@@ -400,7 +404,7 @@ Aller directement à une autre étape (ou la rejouer) = recharger la scène, app
 | Têtes (*Tetes*) et leur numéro | Moustachu **4**, Chauve **7**, Afro **2**, Lunettes **9**, Rousse **5** |
 | Code du numpad | Les numéros des 3 têtes tombées, **dans l'ordre de chute**. Ex. : Lunettes → Afro → Moustachu = `924` |
 
-**Le code change à chaque partie**, parce que les têtes sont tirées au hasard à chaque chargement de la scène (recommencer, rejouer une étape ou sauter à une étape = nouvelles têtes, nouveau code). Le code de la partie est affiché dans le panneau opérateur (étape 3) et dans la Console.
+**Le code change à chaque partie.** Avec l'Arduino, c'est son code (reçu sur `/code`), gardé tant qu'il n'en envoie pas un autre. Sans l'Arduino (et *Tetes Fixes* décoché), les têtes sont tirées au hasard **une fois par partie** : **Ctrl+R** (ou la fin, le jumpscare, l'inactivité) = nouvelles têtes, nouveau code; **rejouer une étape (Ctrl+E), revenir en arrière (Ctrl+P) ou sauter à une étape** = la même partie, le même code. Le code de la partie est affiché dans le panneau opérateur (étape 3) et dans la Console.
 
 **C'est toujours TouchDesigner qui vérifie le code**, mais il le reçoit maintenant de Unity sur `/code_attendu` (voir section 5). Les numéros des têtes ne changent pas : le vrai journal peut donc être une image fixe.
 
@@ -592,7 +596,7 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 |---|---|---|
 | `bonne-couleur` | Étape 1 : bonne couleur | Chambre |
 | `mauvaise-couleur` | Étape 1 : erreur au 1er choix | Chambre |
-| `mauvaise-combinaison` | Étape 1 : erreur après au moins une bonne couleur (on perd sa progression) | Chambre |
+| `mauvaise-combinaison` | Étape 1 : erreur après au moins une bonne couleur (on perd sa progression). C'est le `error.wav` de Gabriel (décembre), plus fort que les autres feedbacks pour passer par-dessus l'ambiance | Chambre |
 | `bonne-combinaison` | Étape 1 : combinaison réussie | Chambre |
 | `spark` | Les étincelles de la prise (sonnette, lampe éteinte) | Chambre |
 | `lamp-moving` | Chaque coup de heurtoir (la lampe tremble) | Chambre |
@@ -610,10 +614,13 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 | `jumpscare` | Le jumpscare (temps fini), par le marqueur `son_jumpscare` de l'animation (s'il ne l'a pas lancé, `MonstreDirecteur` le lance). La console / le `Player.log` du build écrit « Son du jumpscare : … joue : True » | Les deux |
 | `monstre-pas-N` | Les pas du monstre : les marqueurs `son_pas` de Loïc (pour l'instant, l'intro de la chambre; case *Pas Des Marqueurs De Loic* sur `MonstreDirecteur`), et les Animation Events `Pas` placés à la main sur ses animations (section 4, « Les pas des avancées ») | Là où il est (corridor ou chambre) |
 | `jumpscare-monstre-2` | Pas utilisé (une autre version du jumpscare) | — |
+| `creepy-1`, `creepy-2`… | Pendant la partie, à des moments au hasard (`SonsCreepy`, voir plus bas) | Chambre **ou** corridor, au hasard |
 
 **Les ambiances** (`AmbianceContinue`, sur `Ambiance chambre` et `Ambiance corridor`) : c'est la **trame sonore** de l'expérience. Elle est **éteinte pendant l'attente des joueurs** et **part au coup de sonnette** (ou quand l'opérateur passe l'écran titre), depuis le début. Deux versions selon la durée choisie dans le panneau debug : **2 minutes** = le son de l'AudioSource (`ambiance-appart` / `ambiance-corridor`, 130 s), **4 minutes** = *Clip Quatre Minutes* (`…-tres-long`, 260 s), branché par **Brancher les sons**. Les fichiers de Gabriel **montent** du début à la fin (presque silencieux au début, forts à la fin). Ils ne sont donc pas faits pour boucler : reprendre au début ferait tomber le son d'un coup (−20 dB → −47 dB, on entendait une coupure vers la fin). Arrivée au bout, l'ambiance reboucle plutôt sur ses **20 dernières secondes**, en fondu enchaîné : elle reste au niveau de la fin aussi longtemps qu'il faut. Elle continue quand l'opérateur change d'étape; quand l'expérience **revient à l'écran titre** (Ctrl + R, la fin, le jumpscare), elle s'éteint en 2 s, puis attend le prochain coup de sonnette pour repartir du début : chaque groupe entend la montée en entier. Réglages sur l'objet : *Secondes De Fin En Boucle* (20 s) et *Duree Fondu* (2 s). Si Gabriel fait un jour une version qui boucle, elle marchera telle quelle.
 
 **Les pas (au hasard, comme dans House Breach).** Chaque pas joue une variante au hasard, avec un pitch (hauteur et vitesse) et un volume au hasard. C'est le script `AudioEvent` de House Breach : le menu crée `Concierge_Pas.asset` et `Monstre_Pas.asset` à côté des fichiers. **Pour régler** : sélectionner l'asset → *Pitch Range* (ex. 0,9 à 1,1) et *Volume Range*. Le menu ne touche plus jamais à ces réglages; il ajoute seulement les nouvelles variantes (`concierge-pas-5`…). Le concierge a un `SonsDePas` : ses pas viennent de **4 Animation Events `Pas`** placés à la main sur le clip *Marche* (`Concierge_Walk.fbx` → onglet Animation → Events), *Detecter Les Pieds* décoché. Pour décaler un pas : déplacer son event, puis **Apply**. La case *Journal* écrit chaque pas dans la Console (diagnostic). Le monstre : pareil, des Animation Events `Pas` sur ses animations dans `Monstre.fbx` (section 4, « Les pas des avancées »).
+
+**Les sons creepy** (`SonsCreepy`, sur `Sons / Corridor (droite) / Sons creepy (au hasard)`) : pendant la partie (jamais à l'écran titre ni pendant l'intro du monstre), un des fichiers `creepy-N` joue à un moment au hasard, jamais le même deux fois de suite, avec un pitch un peu différent. Réglages : *Attente* (20 à 60 s entre deux sons, comptées à partir de la fin du précédent), *Pitch* (0,9 à 1,05), *Piece Au Hasard* (coché : chambre **ou** corridor au hasard; décoché : la pièce du `SortieSon`), *Journal* (écrit chaque son dans la Console). Le volume : sur le `SortieSon`. Pour en ajouter : `creepy-3.wav` dans `Assets/Audio/Creepy`, puis refaire **Brancher les sons**.
 
 **Le style PS1 des fichiers** : avant de les mettre dans `Assets/Audio`, tous les fichiers de Gabriel passent par `Outils/ps1_crush.py` avec **exactement** ces réglages (ceux de tous les sons du jeu) :
 
@@ -627,7 +634,8 @@ Les originaux ne sont pas modifiés : le résultat va dans `<dossier>_PS1`.
 
 | Cible | Sons |
 |---|---|
-| −12 | `bonne-couleur`, `mauvaise-couleur`, `mauvaise-combinaison`, `bonne-combinaison`, `cle-prendre` |
+| −9 | `mauvaise-combinaison` (l'ambiance 4 minutes de la chambre monte jusqu'à −11,3 : à −12, l'erreur était couverte) |
+| −12 | `bonne-couleur`, `mauvaise-couleur`, `bonne-combinaison`, `cle-prendre`, `creepy-N` |
 | −13 | `monstre-pas-N` |
 | −14 | `lum-corridor-allume`, `lum-corridor-eteint` |
 | −15 | `concierge-pas-N`, `lamp-on`, `lamp-off`, `journal-tombe`, `intro-monstre-*` |
@@ -657,6 +665,7 @@ Les 5 têtes sont dans `ReglagesJeu → Tetes` : ce qui les distingue (le nom é
 
 - **Corde élastique** : chaque tête tombe de son emplacement (objet vide sous `Cinématique des indices / Têtes qui tombent`) et reste **pendue au bout d'une corde** : elle rebondit un peu, puis se balance et se calme.
 - **Heurtoir** : chaque coup **pousse les têtes et les fait tourner sur elles-mêmes**, pour que le locataire voie leurs détails.
+- **Toujours face à la caméra** : les têtes regardent la caméra du corridor et ne tournent **jamais de plus de 45° de chaque côté** (on ne les voit jamais de dos). Arrivée à 45°, la tête repart un peu dans l'autre sens, puis revient doucement face à la caméra. Réglages sur `TetesQuiTombent` : *Rotation Max* (45°; 180 = aucune limite), *Rappel Vers Camera* (3; 0 = elle reste tournée), *Rebond A La Limite* (0,3).
 - **Déplacer un emplacement** = choisir où la corde est attachée. Sélectionner `Têtes qui tombent` pour voir, en jaune, la corde et la tête au repos (en rouge : la tête toucherait le sol, la corde est trop longue).
 - Si on saute l'étape, les têtes sont mises directement au bout de leur corde, immobiles.
 - **Corde invisible par moments?** Le style PS1 « aimante » les sommets sur une grille grossière (`SampleSceneProfile` → *Precision* → *Geometry* 0,7) : une corde plus fine qu'une case (environ 1,5 cm par mètre de distance) devient plate et disparaît. Le matériau `Assets/Materials/Rope.mat` (cordes des têtes et de la clé) a donc *Precision Geometry Override* = **Disabled** : ne pas le remettre. Si une corde paraît encore trop fine ou pointillée, monter *Epaisseur Corde* sur `TetesQuiTombent` (0,015 m) ou sur la clé.
@@ -841,10 +850,20 @@ Ce qu'elle affiche :
 
 - avant que le monstre commence (écran titre, intro) : **02:00** ou **04:00** (la durée choisie dans le panneau), fixe;
 - pendant ses avancées : le compte à rebours, les deux points clignotent;
-- victoire : elle s'arrête sur le temps qui restait; temps fini : **00:00**;
+- victoire : elle s'arrête sur le temps qui restait et **clignote** (tout l'affichage, 2 fois par seconde : *Clignoter A La Victoire*, *Vitesse Clignotement*), jusqu'à l'écran de fin; temps fini : **00:00**;
 - changement d'étape par l'opérateur : elle reprend au bon temps (comme le monstre).
 
 Réglages sur `Horloge_Ecran → HorlogeCompteARebours` (aussi pendant le Play) : *Couleur*, *Intensite Lueur* (la force du rouge émissif), *Segments Eteints* (0 = invisibles, 0,1 = on les devine), *Marge*, *Epaisseur*, *Largeur Chiffre*, *Inclinaison* (chiffres penchés), *Zero Devant* (02:00 ou « 2:00 »), *Deux Points Clignotent*. Les chiffres suivent la taille de l'écran noir.
+
+### L'horloge du corridor (le même temps, pour le locataire)
+
+Une 2e horloge, **le même compte à rebours** que celle de la chambre, pour que le locataire voie aussi le temps qui reste. Elle est fixée au **mur de gauche du corridor** par un support (comme une horloge de corridor d'école), **au-dessus des portes**, et **tournée vers la caméra du corridor** (sinon on la verrait de côté).
+
+Elle est **dans la scène** : l'objet `Horloge du corridor` (des cubes, avec les matériaux de l'horloge de la chambre; pas de Blender). Elle est à **2,4 m devant la caméra**, juste sous le plafond (de 2,37 m à 2,71 m du sol : au-dessus des cadres de porte, qui montent à 2,36 m), décollée du mur par un bras (`Horloge_Corridor_Plaque` et `Horloge_Corridor_Bras`).
+
+- **La déplacer ou l'agrandir** : bouger ou *Scale* l'objet `Horloge du corridor` (tout suit). Si on la déplace le long du mur, la retourner vers la caméra (rotation Y) et vérifier que le bras touche encore le mur.
+- La caméra du corridor est encore plus grand angle (135° en hauteur) que celle de la chambre : à 2,4 m, l'horloge fait environ 3,5 % de la largeur de l'écran.
+- Ses chiffres : `Horloge_Corridor_Ecran → HorlogeCompteARebours`, mêmes réglages que celle de la chambre. *Camera Qui Regarde* = `Corridor Camera` (les chiffres vont de son côté). Ils apparaissent seulement en Play.
 
 ### Ce qui ne dépend plus de Blender
 

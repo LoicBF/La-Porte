@@ -117,8 +117,19 @@ public class CleSurCorde : MonoBehaviour
         transform.position = attache.position + bas * (longueurCorde * descente);
 
         corde.SetPosition(0, attache.position);
-        corde.SetPosition(1, transform.position);
+        corde.SetPosition(1, HautDeLaCle());
     }
+
+    /// <summary>Le haut de la clé (où la corde est nouée), pas son centre : la corde ne traverse pas la clé.</summary>
+    Vector3 HautDeLaCle()
+    {
+        Vector3 haut = transform.position;
+        if (rendu == null) rendu = GetComponent<Renderer>();
+        if (rendu != null) haut.y = Mathf.Max(haut.y, rendu.bounds.max.y);
+        return haut;
+    }
+
+    Renderer rendu;
 
     /// <summary>Le concierge attrape la clé : la corde disparaît, la clé suit sa main.</summary>
     public void Prendre(Transform main, Vector3 position, Vector3 rotation)

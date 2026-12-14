@@ -19,6 +19,7 @@ using UnityEngine.SceneManagement;
 ///   ambiance-appart (+ -tres-long : 4 min)        LES DEUX : bon-code, porte-ouverte
 ///                                                 concierge : concierge-pas-1, -2… (au hasard),
 ///                                                 cle-prendre (quand il attrape la clé)
+///   AU HASARD : creepy-1, creepy-2… (SonsCreepy : un son à des moments au hasard, chambre ou corridor)
 ///
 /// Les pas (concierge-pas-N, monstre-pas-N) passent par un AudioEvent (le script de House Breach) :
 /// une variante au hasard à chaque pas, avec un pitch et un volume au hasard. Créés à côté des fichiers
@@ -163,6 +164,20 @@ public static class SonsLaPorte
         }
         if (monstre.Count > 0) rapport.Add($"• Prêts pour le monstre (branchés avec ses animations) : {string.Join(", ", monstre)}");
 
+        // --- Les sons creepy (creepy-1, creepy-2…) : un au hasard, à des moments au hasard, pendant la partie ---
+        List<AudioClip> creepy = Variantes("creepy-");
+        if (creepy.Count > 0)
+        {
+            AudioSource sourceCreepy = SourceSansClip("Sons creepy (au hasard)", Espace.Corridor);
+            SonsCreepy sonsCreepy = Composant<SonsCreepy>(sourceCreepy.gameObject);
+            Undo.RecordObject(sonsCreepy, "Brancher les sons");
+            sonsCreepy.source = sourceCreepy;
+            sonsCreepy.sons = creepy.ToArray();   // les réglages (attente, pitch, pièce au hasard) ne sont pas touchés
+            EditorUtility.SetDirty(sonsCreepy);
+            rapport.Add($"✔ Sons creepy (au hasard) ← {string.Join(", ", creepy.ConvertAll(c => c.name))}");
+        }
+        else rapport.Add("— Sons creepy : pas de fichiers « creepy-1 », « creepy-2 »…");
+
         Undo.RecordObject(interactions, "Brancher les sons");
         interactions.sonHeurtoir      = Son("Heurtoir (lampe qui tremble)", Espace.Chambre, "lamp-moving", interactions.sonHeurtoir);
         interactions.sonLampeAllumee   = Son("Lampe allumée", Espace.Chambre, "lamp-on", interactions.sonLampeAllumee);
@@ -258,6 +273,20 @@ public static class SonsLaPorte
         import.defaultSampleSettings = reglage;
         import.SaveAndReimport();
         return true;
+    }
+
+    /// <summary>Les fichiers « prefixe1 », « prefixe2 »… (triés par nom), marqués comme utilisés.</summary>
+    static List<AudioClip> Variantes(string prefixe)
+    {
+        List<AudioClip> variantes = new List<AudioClip>();
+        foreach (KeyValuePair<string, AudioClip> paire in clips)
+        {
+            if (!paire.Key.StartsWith(prefixe)) continue;
+            variantes.Add(paire.Value);
+            utilises.Add(paire.Key);
+        }
+        variantes.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        return variantes;
     }
 
     static AudioClip Clip(string fichier)
@@ -399,19 +428,12 @@ public static class SonsLaPorte
     /// </summary>
     static AudioEvent EvenementPas(string nomAsset, string prefixe, Vector2 pitch, Vector2 volume)
     {
-        List<AudioClip> variantes = new List<AudioClip>();
-        foreach (KeyValuePair<string, AudioClip> paire in clips)
-        {
-            if (!paire.Key.StartsWith(prefixe)) continue;
-            variantes.Add(paire.Value);
-            utilises.Add(paire.Key);
-        }
+        List<AudioClip> variantes = Variantes(prefixe);
         if (variantes.Count == 0)
         {
             rapport.Add($"— {nomAsset} : pas de fichiers « {prefixe}1 », « {prefixe}2 »…");
             return null;
         }
-        variantes.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
 
         string dossier = Path.GetDirectoryName(AssetDatabase.GetAssetPath(variantes[0])).Replace('\\', '/');
         string chemin = $"{dossier}/{nomAsset}.asset";

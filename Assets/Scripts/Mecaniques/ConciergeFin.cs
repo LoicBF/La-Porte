@@ -41,7 +41,7 @@ public class ConciergeFin : MonoBehaviour
     [Tooltip("Degrés par seconde quand il tourne.")]
     public float vitesseRotation = 240f;
     [Tooltip("Secondes après le bon code avant qu'il entre (le temps de voir la clé tomber).")]
-    public float attenteAvantDEntrer = 2f;
+    public float attenteAvantDEntrer = 0f;
 
     [Header("Moments des animations (secondes)")]
     [Tooltip("Dans l'animation « Prendre » : le moment où la main touche la clé.")]
