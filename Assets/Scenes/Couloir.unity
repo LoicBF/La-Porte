@@ -792,8 +792,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 202441071}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -2.937, y: 2.415, z: -2.766}
+  m_LocalRotation: {x: -0, y: 0.20126915, z: -0, w: 0.97953606}
+  m_LocalPosition: {x: -2.268, y: 2.368, z: -1.069}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -804,7 +804,7 @@ Transform:
   - {fileID: 859680632}
   - {fileID: 1517651125}
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 23.222, z: 0}
 --- !u!114 &202441076
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4740,6 +4740,10 @@ MonoBehaviour:
   vitesse: 4
   dureeBasculeInterrupteur: 0.12
   dureeTransitionCouleurs: 0.6
+  tourMaxPositif: 0.49
+  tourMaxNegatif: 0.6
+  calibrageAuto: 1
+  atteindreLaFinA: 0.9
   scintillerSiFerme: 1
   seuilMouvementPoignee: 0.02
   courbeScintillement:
@@ -4876,6 +4880,26 @@ MonoBehaviour:
     puis sonnez pour
     commencer'
   fenetreSecondes: 1.5
+  indicateursJoueurs: 1
+  dureeSonnette: 5
+  gesteInterrupteur: 1
+  afficherDecompte: 1
+  etiquetteVous: Vous
+  etiquetteAutre: L'autre joueur
+  texteLocataireMonter: Montez l'interrupteur pour commencer
+  texteLocataireGeste: Baissez puis remontez l'interrupteur pour commencer
+  texteLocatairePret: "Attendez l'autre joueur, de l'autre c\xF4t\xE9 de la porte"
+  texteVisiteurSonner: Sonnez pour commencer
+  texteVisiteurPret: "Attendez l'autre joueur, de l'autre c\xF4t\xE9 de la porte"
+  texteDepart: C'est parti !
+  couleurConsigne: {r: 1, g: 0.8, b: 0.25, a: 1}
+  couleurEtiquettes: {r: 1, g: 1, b: 1, a: 1}
+  agrandirTexte: 1.35
+  tailleEtiquettes: 0.75
+  tailleLogoAvecPastilles: 0.7
+  margeOeilletAvecPastilles: 0.05
+  sonPret: {fileID: 0}
+  volumeSonPret: 0.8
   adresseOscPorte: 
   afficherEcranTitre: 1
   ecranTitre:
@@ -5132,6 +5156,8 @@ MonoBehaviour:
   inclinaison: 0
   zeroDevant: 1
   deuxPointsClignotent: 1
+  clignoterALaVictoire: 1
+  vitesseClignotement: 2
   materiauSegments: {fileID: 2100000, guid: 84a0adca9a1fcf549b19f45469bfa134, type: 2}
   cadre: {fileID: 731400112}
   cameraQuiRegarde: {fileID: 1756539177}
@@ -5315,6 +5341,67 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 731400141}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &731400201
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 731400202}
+  - component: {fileID: 731400203}
+  m_Layer: 0
+  m_Name: Confettis de la chambre
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &731400202
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731400201}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 3, z: -2.4}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &731400203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 731400201}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 288104d962d949b398aa06b385d1ecf6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ConfettisFin
+  materiau: {fileID: 2100000, guid: e9201f101c494adfa289e95f9a9bd745, type: 2}
+  nombre: 400
+  zone: {x: 3, y: 2.2}
+  etalement: 3
+  attente: 0.5
+  taille: {x: 0.03, y: 0.055}
+  gravite: 0.07
+  hauteurSol: 0
+  duree: {x: 9, y: 14}
+  couleurs:
+  - {r: 0.95, g: 0.2, b: 0.25, a: 1}
+  - {r: 1, g: 0.85, b: 0.15, a: 1}
+  - {r: 0.2, g: 0.75, b: 1, a: 1}
+  - {r: 0.3, g: 0.9, b: 0.35, a: 1}
+  - {r: 1, g: 0.4, b: 0.85, a: 1}
+  - {r: 1, g: 0.55, b: 0.1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &761942164
 GameObject:
   m_ObjectHideFlags: 0
@@ -15574,6 +15661,8 @@ MonoBehaviour:
   inclinaison: 0
   zeroDevant: 1
   deuxPointsClignotent: 1
+  clignoterALaVictoire: 1
+  vitesseClignotement: 2
   materiauSegments: {fileID: 2100000, guid: 84a0adca9a1fcf549b19f45469bfa134, type: 2}
   cadre: {fileID: 1634810682}
   cameraQuiRegarde: {fileID: 0}
@@ -19215,51 +19304,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2141700194}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &731400201
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 731400202}
-  - component: {fileID: 731400203}
-  m_Layer: 0
-  m_Name: Confettis de la chambre
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &731400202
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 731400201}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 3, z: -2.4}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &731400203
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 731400201}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 288104d962d949b398aa06b385d1ecf6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ConfettisFin
-  materiau: {fileID: 2100000, guid: e9201f101c494adfa289e95f9a9bd745, type: 2}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
