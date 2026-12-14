@@ -8016,7 +8016,7 @@ MonoBehaviour:
   adresseSonnette: /sonette
   adresseHeurtoir: /vibration
   adresseInterrupteur: /switch
-  adresseNumpad: /code
+  adresseNumpad: /resultat
   adresseCouleurLampe: /couleur
   modeSelonPosition: 1
   delaiHeurtoir: 0.25

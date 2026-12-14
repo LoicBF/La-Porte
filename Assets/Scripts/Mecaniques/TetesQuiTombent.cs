@@ -112,8 +112,39 @@ public class TetesQuiTombent : MonoBehaviour
     public bool EnTrainDeTomber => enTrainDeLacher;
 
 
-    void OnEnable()  { Capteurs.Heurtoir += Pousser; }
-    void OnDisable() { Capteurs.Heurtoir -= Pousser; }
+    /// <summary>Vrai dès que la première tête est lâchée (ou en train de l'être) : on ne peut plus changer les têtes.</summary>
+    public bool DejaLachees => enTrainDeLacher || tetes.Exists(t => t.lachee);
+
+    void OnEnable()
+    {
+        Capteurs.Heurtoir += Pousser;
+        ReglagesJeu.TetesChangees += Recreer;
+    }
+
+    void OnDisable()
+    {
+        Capteurs.Heurtoir -= Pousser;
+        ReglagesJeu.TetesChangees -= Recreer;
+    }
+
+    /// <summary>
+    /// Nouveau code de l'Arduino (ReglagesJeu) : on jette les têtes préparées (cachées) et on crée celles du nouveau code.
+    /// Rien si elles sont déjà tombées.
+    /// </summary>
+    void Recreer()
+    {
+        if (DejaLachees) return;
+
+        foreach (TeteCreee tete in tetes)
+        {
+            if (tete.corde != null) Destroy(tete.corde.gameObject);
+            if (tete.objet != null) Destroy(tete.objet);
+        }
+        tetes.Clear();
+        creees = false;
+        Creer();
+        Debug.Log($"[Têtes] Têtes refaites pour le code de l'Arduino : {ReglagesJeu.Instance.TexteTetesTombees()}");
+    }
 
     void Start()
     {

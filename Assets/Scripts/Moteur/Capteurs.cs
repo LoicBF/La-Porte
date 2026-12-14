@@ -54,11 +54,14 @@ public class Capteurs : MonoBehaviour
     public string adresseInterrupteur = "/switch";
     [Tooltip("TouchDesigner vérifie le code et envoie EN CONTINU : 0 = rien, 1 = bon code, -1 = mauvais code.\n" +
              "Un essai compte quand la valeur CHANGE (0 → 1 ou 0 → -1). Revenir à 0 entre deux essais.")]
-    public string adresseNumpad = "/code";
+    public string adresseNumpad = "/resultat";
     [Tooltip("La couleur que la LED de l'Arduino affiche (son « currentIndex », 0 à 2 = la place dans ReglagesJeu → Couleurs Hex).\n" +
              "Dès qu'elle arrive, la lampe de Unity affiche TOUJOURS cette couleur (c'est l'Arduino qui décide).\n" +
              "Sans ce message : la lampe change de couleur toute seule à chaque coup de heurtoir, comme avant.")]
     public string adresseCouleurLampe = "/couleur";
+    [Tooltip("Le code que l'Arduino a tiré au hasard (ex. 9147 = tête 91 puis tête 47), en continu.\n" +
+             "Unity fait tomber ces têtes (ReglagesJeu → Code De L'Arduino). Vide = ignoré.")]
+    public string adresseCodeTetes = "/code";
 
     [Header("Interrupteur")]
     [Tooltip("COCHÉ (synchronisé) : la POSITION de l'interrupteur décide du mode, en tout temps :\n" +
@@ -204,6 +207,8 @@ public class Capteurs : MonoBehaviour
         recepteur.Bind(adressePoignee, message => ChangerPoignee(LireNombre(message)));
         recepteur.Bind(adresseInterrupteur, message => ChangerInterrupteur(LireNombre(message) >= 0.5f));
         recepteur.Bind(adresseNumpad, message => RecevoirCodeNumpad(LireNombre(message)));
+        if (!string.IsNullOrEmpty(adresseCodeTetes))
+            recepteur.Bind(adresseCodeTetes, message => ReglagesJeu.RecevoirCodeArduino(LireNombre(message)));
         if (!string.IsNullOrEmpty(adresseCouleurLampe))
             recepteur.Bind(adresseCouleurLampe, message => RecevoirCouleurArduino(Mathf.RoundToInt(LireNombre(message))));
 
