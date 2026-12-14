@@ -26,12 +26,13 @@ int currentIndex = 0;                 // color currently shown (or last shown)
 int lightOn = 0;
 unsigned long lastSwitchTime = 0;     // when the light switch last changed
 
-RGB colors[5] = {
-  {204, 156, 38},
-  {25, 191, 191},
-  {191, 64, 140},
-  {13, 64, 204},
-  {89, 166, 38}
+// Seulement 3 couleurs : bleu, rouge, vert (dans le MEME ORDRE que ReglagesJeu -> Couleurs Hex dans Unity).
+// La LED est a anode commune : valeurs inversees (255 - la couleur de Unity).
+const int NB_COULEURS = 3;
+RGB colors[NB_COULEURS] = {
+  {204, 156, 38},    // 0 Bleu  (Unity #3373D9)
+  {25, 191, 191},    // 1 Rouge (Unity #E64040)
+  {191, 64, 140}     // 2 Vert  (Unity #40BF73)
 };
 
 byte rowPins[ROWS] = {6, 5, 4, 3};
@@ -46,9 +47,9 @@ Keypad keypad = Keypad(
 );
 
 // ---------- Code ----------
-String correctCode = "9147";
+String correctCode = "";
 String enteredCode = "";
-String DebugCode = "2011";
+String DebugCode = "*";
 
 int codeResult = 0;
 bool attemptDone = false;
@@ -59,6 +60,16 @@ unsigned long resultStartTime = 0;
 unsigned long resultStartTimeKnock = 0;
 const unsigned long resultDuration = 2000;
 
+// ---------- Electroaimant (D11) ----------
+// HIGH = electroaimant actif (porte verrouillee), LOW = desactive (porte libre)
+// Sequence apres le bon code : actif 21 s -> desactive 3 s -> reactive
+const unsigned long delaiAvantOuverture = 1000;  // 21 s
+const unsigned long dureeOuverture = 3000;        // 3 s
+bool sequenceEnCours = false;
+bool aimantDesactive = false;
+unsigned long sequenceStart = 0;
+
+
 // ---------- Sensors ----------
 int doorknobPin = A0;
 
@@ -66,33 +77,13 @@ int doorbell = 0;
 int lightswitch = 0;
 
 // ---------- Previous values ----------
+String lastCorrectCode = "";
 int lastCodeResult = -1;
 int lastDoorbell = -1;
 int lastRotation = -1;
 int lastKnock = -1;
 int lastlightswitch = -1;
 int lastIndex = -1;          // pour renvoyer la couleur de la LED quand elle change
-
-// ---------- Interrupteur ----------
-// Vers le HAUT : lightswitch = 1, LED ETEINTE  -> Unity : lumieres normales.
-// Vers le BAS  : lightswitch = 0, LED ALLUMEE  -> Unity : mode couleurs (le heurtoir change la couleur).
-// Si c'est a l'envers (LED allumee quand l'interrupteur est vers le haut) : mettre false ici, c'est tout.
-const bool HAUT_QUAND_LOW = true;    // verifie le 2 dec. 14 h 35 : vers le haut = 1, vers le bas = 0
-
-// ---------- Lumiere de la sonnette (D13) ----------
-// lightswitch = 1 (vers le haut) : lumiere de la sonnette ALLUMEE
-// lightswitch = 0 (vers le bas)  : lumiere de la sonnette ETEINTE
-// Si c'est a l'envers (eteinte quand lightswitch = 1) : mettre false ici, c'est tout.
-const bool SONNETTE_ALLUMEE_SI_HIGH = true;
-
-// ---------- D11 apres un bon code ----------
-// Bon code : D11 reste a HIGH (actif) encore DELAI_D11, passe a LOW (desactive),
-// puis revient a HIGH (reinitialise) DUREE_D11_DESACTIVE plus tard.
-const unsigned long DELAI_D11 = 21000;             // 21 secondes avant de desactiver (en millisecondes)
-const unsigned long DUREE_D11_DESACTIVE = 3000;    // 3 secondes desactive, puis reinitialise
-bool d11EnAttente = false;               // un bon code a ete entre : D11 se desactive bientot
-bool d11Desactive = false;               // D11 est a LOW : il se reinitialise bientot
-unsigned long d11Depuis = 0;
 
 
 void setup() {
@@ -116,22 +107,11 @@ void setup() {
   lcd.setCursor(0, 0);
   lcd.print(enteredCode);
 
-  eteindreLED();   // au demarrage : eteinte; la boucle l'allume si l'interrupteur est vers le bas
+  showColor(0);
+  changeCode();
 }
 
 void loop() {
-
-  // ----- D11 : 21 s apres un bon code, il se desactive (LOW), puis 3 s plus tard il se reinitialise (HIGH) -----
-  if (d11EnAttente && millis() - d11Depuis >= DELAI_D11) {
-    digitalWrite(11, LOW);
-    d11EnAttente = false;
-    d11Desactive = true;
-    d11Depuis = millis();
-  }
-  if (d11Desactive && millis() - d11Depuis >= DUREE_D11_DESACTIVE) {
-    digitalWrite(11, HIGH);
-    d11Desactive = false;
-  }
 
   // ----- Read sensors continuously -----
   int doorRotation = analogRead(doorknobPin);
@@ -158,23 +138,20 @@ void loop() {
 
         lcd.setCursor(0, 1);
         lcd.print("Le code est bon!");
-        digitalWrite(11, HIGH);         // reste actif pendant l'attente
-        d11EnAttente = true;            // D11 passe a LOW dans 21 s, puis HIGH 3 s plus tard (voir le debut de loop)
-        d11Desactive = false;
-        d11Depuis = millis();
-      }
-      else if (enteredCode == DebugCode){
-        digitalWrite(11, HIGH);
-        d11EnAttente = false;
-        d11Desactive = false;
-        lcd.print("lalala");
+
+        // Demarre la sequence (l'aimant reste actif pendant 21 s)
+        sequenceEnCours = true;
+        aimantDesactive = false;
+        sequenceStart = millis();
       }
       else {
         codeResult = -1;
 
         lcd.setCursor(0, 1);
         lcd.print("Mauvais code!");
-        if (!d11EnAttente && !d11Desactive) digitalWrite(11, HIGH);   // un bon code deja entre : on ne l'annule pas
+        if (!sequenceEnCours) {
+          digitalWrite(11, HIGH);
+        }
       }
 
       // Start the 2-second timer without blocking
@@ -185,6 +162,16 @@ void loop() {
       attemptDone = true;
     }
 
+  }
+  else if(key == '*'){
+    lcd.print("locked");
+    sequenceEnCours = false;
+    aimantDesactive = false;
+    digitalWrite(11, HIGH);
+    changeCode();
+          // Start the 2-second timer without blocking
+      resultStartTime = millis();
+      showingResult = true;
   }
 
   // ----- Clear LCD after 2 seconds -----
@@ -204,6 +191,21 @@ void loop() {
     showingResult = false;
   }
 
+  // ----- Electroaimant : 21 s actif, puis 3 s desactive, puis reactive -----
+  if (sequenceEnCours) {
+    unsigned long ecoule = millis() - sequenceStart;
+
+    if (!aimantDesactive && ecoule >= delaiAvantOuverture) {
+      digitalWrite(11, LOW);// desactive l'electroaimant
+      aimantDesactive = true;
+    }
+    else if (aimantDesactive && ecoule >= delaiAvantOuverture + dureeOuverture) {
+      digitalWrite(11, HIGH);            // reactive l'electroaimant
+      aimantDesactive = false;
+      sequenceEnCours = false;
+    }
+  }
+
   // ----- Knocking -----
   knock = digitalRead(12);
 
@@ -211,7 +213,7 @@ void loop() {
   // has passed, and the light switch was not just flipped (flipping the
   // switch vibrates the sensor and would count as a knock).
   if (knock == 1 &&
-      lightOn == 1 &&
+      lightOn == 0 &&
       millis() - resultStartTimeKnock >= 300 &&
       millis() - lastSwitchTime >= 500) {
     ChangeLED();
@@ -229,35 +231,35 @@ void loop() {
   }
 
   // ----- Light switch -----
-  bool enHaut = ((digitalRead(7) == LOW) == HAUT_QUAND_LOW);
+  if (digitalRead(7) == LOW) {
 
-  if (!enHaut) {
-    // Vers le BAS : LED allumee (mode couleurs)
-    lightswitch = 0;
+    lightswitch = 1;
     if (lightOn == 0) {
+      digitalWrite(13, LOW);
       showColor(currentIndex);        // go back to the color it had before
       lightOn = 1;
       lastSwitchTime = millis();
+      
     }
+
   }
   else {
-    // Vers le HAUT : LED eteinte (lumieres normales)
-    lightswitch = 1;
+    lightswitch = 0;
+
     if (lightOn == 1) {
-      eteindreLED();                  // la LED RGB elle-meme s'eteint (avant, elle gardait sa couleur)
+      digitalWrite(13, HIGH);
       lightOn = 0;
       lastSwitchTime = millis();
+        
+
     }
+
   }
-
-
-  // ----- Lumiere de la sonnette (D13) : suit lightswitch, a chaque tour de boucle -----
-  bool sonnetteAllumee = (lightswitch == 1);
-  digitalWrite(13, (sonnetteAllumee == SONNETTE_ALLUMEE_SI_HIGH) ? HIGH : LOW);
 
 
   // ----- Print if something changed -----
   if (attemptDone ||
+      correctCode != lastCorrectCode ||
       codeResult != lastCodeResult ||
       doorbell != lastDoorbell ||
       doorRotation != lastRotation ||
@@ -266,14 +268,16 @@ void loop() {
       currentIndex != lastIndex ) {
 
     Serial.println(
+      String(correctCode) + "," +
       String(codeResult) + "," +
       String(knock) + "," +
       String(doorbell) + "," +
       String(doorRotation) + "," +
       String(lightswitch) + "," +
-      String(currentIndex)          // 6e chiffre : la couleur de la LED (0 à 4) -> Unity /couleur
+      String(currentIndex)          // 7e chiffre : la couleur de la LED (0 Bleu, 1 Rouge, 2 Vert) -> Unity /couleur
     );
 
+    lastCorrectCode = correctCode;
     lastCodeResult = codeResult;
     lastDoorbell = doorbell;
     lastRotation = doorRotation;
@@ -282,8 +286,8 @@ void loop() {
     lastIndex = currentIndex;
 
     attemptDone = false;
-  }
-
+  
+    }
 }
 
 // Show one color from the colors[] list on the RGB LED
@@ -293,15 +297,32 @@ void showColor(int i) {
   analogWrite(A3, colors[i].blue);
 }
 
-// Eteint la LED RGB. Elle est a ANODE COMMUNE (les couleurs sont inversees) : 255 = eteint.
-void eteindreLED() {
-  analogWrite(A1, 255);
-  analogWrite(A2, 255);
-  analogWrite(A3, 255);
-}
-
 // Go to the next color (wraps around after the last one)
 void ChangeLED() {
-  currentIndex = (currentIndex + 1) % 5;
+  currentIndex = (currentIndex + 1) % NB_COULEURS;
   showColor(currentIndex);
+}
+
+
+void changeCode(){
+
+String code[5] = {
+  "47", "73", "25", "91", "58" 
+};
+
+randomSeed(micros());
+
+int first = random(5);
+int second = random(5);
+
+while (first == second){
+  second = random(5);
+
+}
+
+
+correctCode = code[first]+code[second];
+Serial.println(correctCode);
+
+
 }
