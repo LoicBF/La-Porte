@@ -150,6 +150,25 @@ public class MonstreDirecteur : MonoBehaviour
     [Tooltip("Secondes après la fin du jumpscare (animation et son) avant de recommencer.")]
     public float secondesApresJumpscare = 1f;
 
+    [Header("4b. Après le jumpscare : statique, puis « vous avez perdu »")]
+    [Tooltip("Coché : le jumpscare est COUPÉ NET avant la fin (« Couper Jumpscare A »), la statique de télé prend les deux écrans,\n" +
+             "puis un fond noir avec « Texte Defaite », puis l'écran titre. Décoché : le jumpscare va jusqu'au bout, comme avant.")]
+    public bool statiqueApresJumpscare = true;
+
+    [Tooltip("Où le jumpscare est coupé, en part de sa durée (0,7 = à 70 %) : on n'arrive jamais à la fin.")]
+    [Range(0.1f, 1f)] public float couperJumpscareA = 0.7f;
+
+    [Tooltip("Secondes de statique (vidéo Assets/Resources/Video/statique.mp4, son Sons/statique.wav, dans les deux enceintes).")]
+    public float secondesStatique = 1.5f;
+
+    [Range(0f, 1f)] public float volumeStatique = 0.6f;
+
+    [Tooltip("Le texte sur fond noir après la statique (même apparence que l'écran de fin).")]
+    [TextArea(2, 4)] public string texteDefaite = "Vous avez malheureusement perdu.\nEssayez votre chance plus tard.";
+
+    [Tooltip("Secondes du fond noir avec le texte, puis l'écran titre revient.")]
+    public float secondesEcranDefaite = 5f;
+
     enum Phase { Attente, Intro, Avancees, Victoire, Jumpscare, Fini }
 
     Phase phase = Phase.Attente;
@@ -647,6 +666,12 @@ public class MonstreDirecteur : MonoBehaviour
 
         phase = Phase.Jumpscare;
         ArreterLaChambre();
+
+        // La statique est préparée tout de suite (la vidéo prend un moment à décoder) : prête pour la coupure.
+        EcranStatique statique = statiqueApresJumpscare
+            ? EcranStatique.Preparer(Resources.Load<UnityEngine.Video.VideoClip>("Video/statique"),
+                                     Resources.Load<AudioClip>("Sons/statique"), volumeStatique)
+            : null;
         Debug.Log(parOperateur ? "[Monstre] Ctrl+J : coupure de courant, jumpscare, puis on recommence."
                                : "[Monstre] Temps fini : coupure de courant, jumpscare, puis on recommence.");
 
@@ -704,7 +729,26 @@ public class MonstreDirecteur : MonoBehaviour
                       $"joue : {sonJumpscare.isPlaying}, volume {sonJumpscare.volume:0.00}.");
             duree = Mathf.Max(duree, sonJumpscare.clip.length);
         }
-        yield return new WaitForSeconds(duree + secondesApresJumpscare);
+        if (statique != null)
+        {
+            // Coupé net à « Couper Jumpscare A » : le son du jumpscare s'arrête, la statique prend les deux écrans.
+            yield return new WaitForSeconds(duree * Mathf.Clamp01(couperJumpscareA));
+            Arreter(sonJumpscare);
+            statique.Montrer();
+            yield return new WaitForSeconds(secondesStatique);
+
+            // Fond noir et « Vous avez malheureusement perdu » (même apparence que l'écran de fin), d'un coup.
+            EtapeFin fin = FindAnyObjectByType<EtapeFin>(FindObjectsInactive.Include);
+            EcranTitre.Reglages reglages = fin != null ? fin.ecranFin.AvecTexte(texteDefaite)
+                                                       : new EcranTitre.Reglages { texte = texteDefaite };
+            EcranTitre.Creer(reglages, "Écran « vous avez perdu » (créé par le Monstre)", enFondu: false, sansLogo: true);
+            Destroy(statique.gameObject);
+            yield return new WaitForSeconds(secondesEcranDefaite);
+        }
+        else
+        {
+            yield return new WaitForSeconds(duree + secondesApresJumpscare);
+        }
 
         // Noir, puis on recommence au début (la scène est rechargée : tout revient comme avant).
         Coupure.Obtenir().Noir();

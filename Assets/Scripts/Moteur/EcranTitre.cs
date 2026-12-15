@@ -86,6 +86,14 @@ public class EcranTitre : MonoBehaviour
         [Header("Fondu")]
         [Tooltip("Durée du fondu (secondes) entre cet écran et la scène, sur les deux écrans.")]
         public float dureeFondu = 2.5f;
+
+        /// <summary>Une copie de ces réglages avec un autre texte (ex. « Vous avez perdu » avec le look de l'écran de fin).</summary>
+        public Reglages AvecTexte(string nouveauTexte)
+        {
+            var copie = (Reglages)MemberwiseClone();
+            copie.texte = nouveauTexte;
+            return copie;
+        }
     }
 
     /// <summary>true tant que l'écran titre est visible (même pendant le fondu).</summary>
@@ -105,6 +113,7 @@ public class EcranTitre : MonoBehaviour
     static readonly Color CouleurPasPret = new Color(0.80f, 0.16f, 0.16f, 1f);
     static readonly Color CouleurPret = new Color(0.20f, 0.90f, 0.35f, 1f);
     Joueurs joueurs;               // null = pas de pastilles (ex. l'écran de fin)
+    bool pauseLeJeu = true;        // false = message par-dessus la scène, sans pause (voir Creer)
     readonly Image[,] pastilles = new Image[4, 2];
     readonly Image[,] halos = new Image[4, 2];
     readonly bool[,] prets = new bool[4, 2];
@@ -133,8 +142,10 @@ public class EcranTitre : MonoBehaviour
     /// « sansLogo » : pas de logo ni de titre, le texte seul au milieu de l'écran (l'écran de fin).
     /// « joueurs » : les pastilles des deux joueurs (voir Joueurs) ; null = pas de pastilles.
     /// </summary>
+    /// « pauseLeJeu » : false = un simple message par-dessus la scène (ex. « Attendez la clé ») : le jeu n'est PAS mis
+    /// en pause et EstAffiche ne change pas.
     public static EcranTitre Creer(Reglages reglages, string nom = "Écran titre (créé par 0 - Attente des joueurs)",
-                                   bool enFondu = false, bool sansLogo = false, Joueurs joueurs = null)
+                                   bool enFondu = false, bool sansLogo = false, Joueurs joueurs = null, bool pauseLeJeu = true)
     {
         RetirerLesApercus(null);   // un aperçu de l'éditeur ne doit jamais rester par-dessus le vrai écran
         var objet = new GameObject(nom);
@@ -142,6 +153,7 @@ public class EcranTitre : MonoBehaviour
         ecran.reglages = reglages;
         ecran.sansLogo = sansLogo;
         ecran.joueurs = joueurs;
+        ecran.pauseLeJeu = pauseLeJeu;
         ecran.Construire();
         if (enFondu) ecran.Apparaitre();
         return ecran;
@@ -336,6 +348,29 @@ public class EcranTitre : MonoBehaviour
         }
     }
 
+    /// <summary>Garde seulement UN écran (Chambre ou Corridor) et son aperçu : l'autre joueur continue de voir la scène.</summary>
+    public void SeulementSur(int ecran)
+    {
+        for (int i = 0; i < canvases.Length; i++)
+        {
+            if (i % 2 == ecran || canvases[i] == null) continue;
+            Destroy(canvases[i].gameObject);
+            canvases[i] = null;
+            groupes[i] = null;
+            logos[i] = null;
+            textes[i] = null;
+        }
+    }
+
+    /// <summary>L'ordre d'affichage (1000 par défaut) : plus petit = sous les autres écrans (ex. l'écran de fin).</summary>
+    public void Ordre(int ordre)
+    {
+        foreach (Canvas canvas in canvases)
+        {
+            if (canvas != null) canvas.sortingOrder = ordre;
+        }
+    }
+
     /// <summary>Fondu vers la scène sur les deux écrans des joueurs, puis l'écran titre se détruit.</summary>
     public void Disparaitre()
     {
@@ -347,7 +382,7 @@ public class EcranTitre : MonoBehaviour
 
     void Construire()
     {
-        if (!apercu)
+        if (!apercu && pauseLeJeu)
         {
             EstAffiche = true;
             Capteurs.MettreEnPause(true);   // les objets ne réagissent plus jusqu'à la fin du fondu
@@ -665,7 +700,7 @@ public class EcranTitre : MonoBehaviour
     {
         ActiverEcrans.Change -= SuivreEcrans;
         if (textureCercle != null) { if (Application.isPlaying) Destroy(textureCercle); else DestroyImmediate(textureCercle); }
-        if (apercu) return;   // l'aperçu n'a jamais mis le jeu en pause
+        if (apercu || !pauseLeJeu) return;   // l'aperçu (et un simple message) n'a jamais mis le jeu en pause
 
         // Fin du fondu (la scène est entièrement visible) ou scène rechargée : les objets réagissent de nouveau.
         EstAffiche = false;
