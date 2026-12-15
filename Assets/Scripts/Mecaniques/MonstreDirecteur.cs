@@ -150,6 +150,25 @@ public class MonstreDirecteur : MonoBehaviour
     [Tooltip("Secondes après la fin du jumpscare (animation et son) avant de recommencer.")]
     public float secondesApresJumpscare = 1f;
 
+    [Header("4a. Éclairage du jumpscare (dans la boîte noire)")]
+    [Tooltip("Multiplie la force des lumières de la boîte noire du jumpscare (le spot « Lumière » : 1,2 dans la scène).\n" +
+             "1 = comme avant. Plus haut = on voit mieux le monstre (trop haut = il devient blanc).")]
+    [Range(0.5f, 4f)] public float forceLumieresJumpscare = 1.5f;
+
+    [Tooltip("La partie à pleine force du cône des spots de la boîte noire (degrés). Avant : 22° (seul le centre du corps\n" +
+             "était éclairé). Plus grand = tout le corps est éclairé. 0 = ne pas changer.")]
+    [Range(0f, 120f)] public float angleInterieurJumpscare = 55f;
+
+    [Tooltip("Une lumière d'appoint (ponctuelle), BASSE, entre la caméra et le monstre : elle éclaire ses jambes et le bas\n" +
+             "de son corps, que le spot (à hauteur des yeux) laissait dans le noir. 0 = pas de lumière d'appoint.")]
+    [Range(0f, 3f)] public float intensiteAppointJumpscare = 0.8f;
+
+    [Tooltip("La hauteur de la lumière d'appoint (mètres, depuis le sol de la boîte noire).")]
+    public float hauteurAppointJumpscare = 0.6f;
+
+    [Tooltip("La portée de la lumière d'appoint (mètres).")]
+    public float porteeAppointJumpscare = 6f;
+
     [Header("4b. Après le jumpscare : statique, puis « vous avez perdu »")]
     [Tooltip("Coché : le jumpscare est COUPÉ NET avant la fin (« Couper Jumpscare A »), la statique de télé prend les deux écrans,\n" +
              "puis un fond noir avec « Texte Defaite », puis l'écran titre. Décoché : le jumpscare va jusqu'au bout, comme avant.")]
@@ -689,6 +708,7 @@ public class MonstreDirecteur : MonoBehaviour
 
         // 2. Dans le noir, le monstre surgit : les caméras du jumpscare remplacent celles des joueurs, sur les mêmes écrans.
         if (decorJumpscare != null) decorJumpscare.SetActive(true);
+        Essayer(EclairerLeJumpscare, "éclairer le jumpscare");
         ActiverEcrans ecrans = FindFirstObjectByType<ActiverEcrans>();
         if (camerasJumpscare != null && camerasJumpscare.Length >= 2)
         {
@@ -763,6 +783,41 @@ public class MonstreDirecteur : MonoBehaviour
 
 
     // ======================= Outils =======================
+
+    /// <summary>
+    /// Plus de lumière sur le monstre du jumpscare : les lumières de la boîte noire plus fortes et plus larges,
+    /// et une lumière d'appoint basse pour ses jambes. (La scène est rechargée après : tout revient comme avant.)
+    /// </summary>
+    void EclairerLeJumpscare()
+    {
+        if (decorJumpscare != null)
+        {
+            foreach (Light lumiere in decorJumpscare.GetComponentsInChildren<Light>(true))
+            {
+                lumiere.intensity *= forceLumieresJumpscare;
+                if (lumiere.type == LightType.Spot && angleInterieurJumpscare > 0f)
+                    lumiere.innerSpotAngle = Mathf.Min(angleInterieurJumpscare, lumiere.spotAngle);
+            }
+        }
+
+        if (intensiteAppointJumpscare <= 0f || camerasJumpscare == null || camerasJumpscare.Length == 0 || camerasJumpscare[0] == null) return;
+
+        // Devant la caméra, à 0,5 m, basse : elle éclaire le bas du corps de face.
+        Transform camera = camerasJumpscare[0].transform;
+        Vector3 devant = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+        Vector3 position = camera.position + devant * 0.5f;
+        position.y = (decorJumpscare != null ? decorJumpscare.transform.position.y : 0f) + hauteurAppointJumpscare;
+
+        var objet = new GameObject("Lumière d'appoint du jumpscare (créée par le Monstre)");
+        objet.transform.SetParent(decorJumpscare != null ? decorJumpscare.transform : transform, true);
+        objet.transform.position = position;
+        var appoint = objet.AddComponent<Light>();
+        appoint.type = LightType.Point;
+        appoint.shadows = LightShadows.None;
+        appoint.intensity = intensiteAppointJumpscare;
+        appoint.range = porteeAppointJumpscare;
+        appoint.color = new Color(1f, 0.95f, 0.9f);
+    }
 
     /// <summary>Fait l'action; si elle plante, l'erreur va dans la Console mais l'intro continue (les lumières se rallument).</summary>
     static void Essayer(Action action, string quoi)
