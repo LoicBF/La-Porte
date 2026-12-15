@@ -127,9 +127,15 @@ public class LumieresCorridor : MonoBehaviour
              "Pas trop bas : le corridor doit rester lisible.")]
     [Range(0f, 1f)] public float intensiteCorridorSombre = 0.3f;
 
-    [Tooltip("L'intensité du spot sur les têtes (les lumières du corridor sont à 1). Plus haut = visages plus clairs.\n" +
-             "Au-dessus de 1, les visages deviennent blancs (la couleur sature) : rester autour de 0,5 à 1.")]
-    [Range(0f, 10f)] public float intensiteSpotTetes = 1.3f;
+    [Tooltip("LA POIGNÉE règle la force du spot (phase 2, interrupteur en bas), avec le même calibrage que dans le couloir\n" +
+             "(Tour Max Positif / Negatif). Poignée AU REPOS : cette force (faible, on devine les visages).\n" +
+             "Les lumières du corridor sont à 1. Trop haut = les visages deviennent blancs.")]
+    [Range(0f, 10f)] public float intensiteSpotRepos = 0.6f;
+
+    [Tooltip("La force du spot quand la poignée est tournée À FOND (d'un côté ou de l'autre).")]
+    [Range(0f, 10f)] public float intensiteSpotAFond = 2f;
+
+    float intensiteSpot = -1f;   // la force actuelle, qui glisse vers celle que la poignée demande
 
     [Tooltip("L'ouverture du cône du spot (degrés). Plus grand = éclaire plus large autour des têtes.")]
     [Range(10f, 120f)] public float angleSpotTetes = 38f;
@@ -207,7 +213,10 @@ public class LumieresCorridor : MonoBehaviour
         spot.innerSpotAngle = Mathf.Min(angleInterieurSpotTetes, angleSpotTetes);
         spot.range = porteeSpotTetes;
         spot.color = couleurSpot;
-        spot.intensity = intensiteSpotTetes * noirPhase2;
+        // La poignée choisit la force : au repos = faible, tournée à fond = fort (glisse doucement).
+        float voulue = Mathf.Lerp(intensiteSpotRepos, intensiteSpotAFond, TourPoignee());
+        intensiteSpot = intensiteSpot < 0f ? voulue : Mathf.Lerp(intensiteSpot, voulue, 1f - Mathf.Exp(-vitesse * Time.deltaTime));
+        spot.intensity = intensiteSpot * noirPhase2;
         spot.enabled = true;
     }
 
@@ -422,7 +431,13 @@ public class LumieresCorridor : MonoBehaviour
     /// Au repos (0) : la lumière 0, la plus proche de la caméra.
     /// Tournée au maximum, vers le haut (1) OU vers le bas (-1) : la dernière, au fond du corridor.
     /// </summary>
-    float PositionVisee()
+    float PositionVisee() => TourPoignee() * (lumieres.Length - 1);
+
+    /// <summary>
+    /// La poignée de 0 (au repos) à 1 (tournée à fond, d'un côté ou de l'autre), avec son calibrage
+    /// (Tour Max Positif / Negatif, Atteindre La Fin A). Sert au couloir (phase 1) et au spot des têtes (phase 2).
+    /// </summary>
+    float TourPoignee()
     {
         // Les deux sens avancent la zone vers le fond, chacun avec SON maximum (la poignée n'est pas symétrique).
         float angle = Capteurs.AnglePoignee;
@@ -439,7 +454,7 @@ public class LumieresCorridor : MonoBehaviour
             maximum = Mathf.Max(maximum, vu);
         }
         float fin = maximum * Mathf.Clamp(atteindreLaFinA, 0.5f, 1f);
-        return Mathf.Clamp01(tour / Mathf.Max(0.01f, fin)) * (lumieres.Length - 1);
+        return Mathf.Clamp01(tour / Mathf.Max(0.01f, fin));
     }
 
     /// <summary>
