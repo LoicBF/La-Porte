@@ -14,7 +14,7 @@ using UnityEngine;
 ///
 /// LA LUMIÈRE DE L'AUTRE PIÈCE (derrière la porte, « Chambre door light ») : éteinte quand la porte est fermée
 /// (HauntedPSX n'a pas d'ombres : sinon elle éclairerait la chambre à travers la porte). En mode couleurs, elle reste
-/// FAIBLE (« Force En Mode Couleurs ») au lieu de s'éteindre : on voit encore le monstre avancer dans la porte.
+/// FAIBLE (« Force Lumiere En Mode Couleurs ») au lieu de s'éteindre : on voit encore le monstre avancer dans la porte.
 ///
 /// Le menu « La Porte → Brancher le monstre » trouve la porte, la charnière (le côté opposé à la poignée)
 /// et le sens d'ouverture (vers l'intérieur de la chambre). La scène est rechargée au recommencement :
@@ -48,12 +48,12 @@ public class PorteQuiSouvre : MonoBehaviour
     [Header("La lumière de l'autre pièce (derrière la porte)")]
     [Tooltip("Éteinte quand la porte est fermée. Vide = l'objet « Chambre door light » de la scène.")]
     public Light lumiereAutrePiece;
-    [Tooltip("Coché : baissée en mode couleurs (interrupteur en bas), à « Force En Mode Couleurs ».")]
+    [Tooltip("Coché : baissée en mode couleurs (interrupteur en bas), à « Force Lumiere En Mode Couleurs ».")]
     public bool eteindreEnModeCouleurs = true;
 
     [Tooltip("Mode couleurs (interrupteur en bas) : la force de la lumière derrière la porte (1 = normale, 0 = éteinte comme avant).\n" +
-             "Faible : juste assez pour voir le monstre avancer dans la porte, sans attirer l'œil.")]
-    [Range(0f, 1f)] public float forceEnModeCouleurs = 0.25f;
+             "Assez pour voir le monstre avancer dans la porte, sans trop attirer l'œil.")]
+    [Range(0f, 1f)] public float forceLumiereEnModeCouleurs = 0.6f;
     [Tooltip("Durée du fondu de la lumière quand l'interrupteur change (secondes).")]
     public float dureeFonduLumiere = 0.4f;
 
@@ -176,7 +176,7 @@ public class PorteQuiSouvre : MonoBehaviour
         }
     }
 
-    float CibleLumiere() => eteindreEnModeCouleurs && Capteurs.ModeCouleursAffiche ? forceEnModeCouleurs : 1f;
+    float CibleLumiere() => eteindreEnModeCouleurs && Capteurs.ModeCouleursAffiche ? forceLumiereEnModeCouleurs : 1f;
 
     /// <summary>
     /// La lumière de l'autre pièce : éteinte d'un coup quand la porte est fermée (plus rien ne passe),
