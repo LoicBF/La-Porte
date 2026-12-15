@@ -13,7 +13,8 @@ using UnityEngine;
 /// S'il passe encore à travers : agrandir l'angle de ce moment-là.
 ///
 /// LA LUMIÈRE DE L'AUTRE PIÈCE (derrière la porte, « Chambre door light ») : éteinte quand la porte est fermée
-/// (HauntedPSX n'a pas d'ombres : sinon elle éclairerait la chambre à travers la porte) et en mode couleurs.
+/// (HauntedPSX n'a pas d'ombres : sinon elle éclairerait la chambre à travers la porte). En mode couleurs, elle reste
+/// FAIBLE (« Force En Mode Couleurs ») au lieu de s'éteindre : on voit encore le monstre avancer dans la porte.
 ///
 /// Le menu « La Porte → Brancher le monstre » trouve la porte, la charnière (le côté opposé à la poignée)
 /// et le sens d'ouverture (vers l'intérieur de la chambre). La scène est rechargée au recommencement :
@@ -47,8 +48,12 @@ public class PorteQuiSouvre : MonoBehaviour
     [Header("La lumière de l'autre pièce (derrière la porte)")]
     [Tooltip("Éteinte quand la porte est fermée. Vide = l'objet « Chambre door light » de la scène.")]
     public Light lumiereAutrePiece;
-    [Tooltip("Coché : éteinte aussi en mode couleurs (interrupteur).")]
+    [Tooltip("Coché : baissée en mode couleurs (interrupteur en bas), à « Force En Mode Couleurs ».")]
     public bool eteindreEnModeCouleurs = true;
+
+    [Tooltip("Mode couleurs (interrupteur en bas) : la force de la lumière derrière la porte (1 = normale, 0 = éteinte comme avant).\n" +
+             "Faible : juste assez pour voir le monstre avancer dans la porte, sans attirer l'œil.")]
+    [Range(0f, 1f)] public float forceEnModeCouleurs = 0.25f;
     [Tooltip("Durée du fondu de la lumière quand l'interrupteur change (secondes).")]
     public float dureeFonduLumiere = 0.4f;
 
@@ -171,7 +176,7 @@ public class PorteQuiSouvre : MonoBehaviour
         }
     }
 
-    float CibleLumiere() => eteindreEnModeCouleurs && Capteurs.ModeCouleursAffiche ? 0f : 1f;
+    float CibleLumiere() => eteindreEnModeCouleurs && Capteurs.ModeCouleursAffiche ? forceEnModeCouleurs : 1f;
 
     /// <summary>
     /// La lumière de l'autre pièce : éteinte d'un coup quand la porte est fermée (plus rien ne passe),
@@ -186,7 +191,7 @@ public class PorteQuiSouvre : MonoBehaviour
             ? Mathf.MoveTowards(niveauLumiere, cible, Time.deltaTime / dureeFonduLumiere)
             : cible;
 
-        float force = Ouverte ? Mathf.SmoothStep(0f, 1f, niveauLumiere) : 0f;
+        float force = Ouverte ? niveauLumiere : 0f;   // pas de SmoothStep : 0,25 = vraiment 25 %
         lumiereAutrePiece.intensity = intensiteLumiere * force;
         lumiereAutrePiece.enabled = force > 0f;
     }
