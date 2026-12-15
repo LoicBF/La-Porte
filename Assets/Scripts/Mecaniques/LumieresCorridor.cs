@@ -102,6 +102,22 @@ public class LumieresCorridor : MonoBehaviour
     /// <summary>Le plus grand tour vu de chaque côté depuis le lancement (« static » : survit au rechargement de la scène).</summary>
     static float tourMaxVuPositif, tourMaxVuNegatif;
 
+    [Header("Phase 1 : lumières de côté en mode couleurs")]
+    [Tooltip("Phase 1, interrupteur en bas (mode couleurs) : les lumières de CÔTÉ près de la caméra (light lefside, light rightside)\n" +
+             "restent allumées en blanc, à cette force (1 = normale, 0 = éteintes comme avant). Le couloir n'est plus tout noir\n" +
+             "et on voit encore le monstre. Les lumières du MILIEU jusqu'au fond restent éteintes (sauf les couleurs du code) :\n" +
+             "elles ne peuvent pas passer pour une couleur de la combinaison.")]
+    [Range(0f, 1f)] public float intensiteCotesModeCouleurs = 0.45f;
+
+    /// <summary>
+    /// La force minimum des lumières de côté en ce moment (0 hors du mode couleurs de la phase 1).
+    /// Lue par CopyLightIntensity sur light lefside / light rightside (qui copient light middle).
+    /// </summary>
+    public float IntensiteMinimumCotes { get; private set; }
+
+    /// <summary>Vrai si cette lumière est une des lumières du corridor (la rangée du milieu, dans « Lumieres »).</summary>
+    public bool Contient(Light lumiere) => lumiere != null && System.Array.IndexOf(lumieres, lumiere) >= 0;
+
     [Header("Phase 2 : interrupteur en bas → spot sur les têtes")]
     [Tooltip("Coché : pendant l'étape « 3 - Code du numpad », baisser l'interrupteur assombrit le corridor et allume un spot\n" +
              "qui sort de la ventilation et éclaire les têtes. Le remonter remet l'éclairage normal.")]
@@ -113,7 +129,7 @@ public class LumieresCorridor : MonoBehaviour
 
     [Tooltip("L'intensité du spot sur les têtes (les lumières du corridor sont à 1). Plus haut = visages plus clairs.\n" +
              "Au-dessus de 1, les visages deviennent blancs (la couleur sature) : rester autour de 0,5 à 1.")]
-    [Range(0f, 10f)] public float intensiteSpotTetes = 0.8f;
+    [Range(0f, 10f)] public float intensiteSpotTetes = 1.3f;
 
     [Tooltip("L'ouverture du cône du spot (degrés). Plus grand = éclaire plus large autour des têtes.")]
     [Range(10f, 120f)] public float angleSpotTetes = 38f;
@@ -312,6 +328,8 @@ public class LumieresCorridor : MonoBehaviour
         AppliquerDegradeCouleurs();
         float apercu = Apercu();
         MettreAJourPhase2();
+        // Phase 1, mode couleurs : les lumières de côté gardent un peu de blanc (CopyLightIntensity le lit).
+        IntensiteMinimumCotes = toutAllume ? 0f : intensiteCotesModeCouleurs * suitLaPoignee * intensiteActuelle;
         float sombre = Mathf.Lerp(1f, intensiteCorridorSombre, noirPhase2);   // phase 2, interrupteur en bas
 
         for (int i = 0; i < lumieres.Length; i++)
