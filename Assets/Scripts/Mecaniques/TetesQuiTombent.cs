@@ -119,6 +119,28 @@ public class TetesQuiTombent : MonoBehaviour
 
     readonly List<TeteCreee> tetes = new List<TeteCreee>();
     bool creees;
+
+    /// <summary>
+    /// Pour le spot de la phase 2 (LumieresCorridor) : le centre des têtes tombées et le centre de leurs emplacements
+    /// (là où la corde est attachée, sous la ventilation). Faux si aucune tête n'est tombée. Ne change rien aux têtes.
+    /// </summary>
+    public bool CentreDesTetes(out Vector3 centreTetes, out Vector3 centreEmplacements)
+    {
+        centreTetes = centreEmplacements = Vector3.zero;
+        int nombre = 0;
+        foreach (TeteCreee tete in tetes)
+        {
+            if (!tete.lachee || tete.objet == null || !tete.objet.activeInHierarchy) continue;
+            Vector3 centre = tete.corps != null ? tete.corps.worldCenterOfMass : tete.objet.transform.position;
+            centreTetes += centre;
+            centreEmplacements += tete.emplacement != null ? tete.emplacement.position : centre + Vector3.up * longueurCorde;
+            nombre++;
+        }
+        if (nombre == 0) return false;
+        centreTetes /= nombre;
+        centreEmplacements /= nombre;
+        return true;
+    }
     bool enTrainDeLacher;   // les têtes tombent encore une après l'autre
 
     /// <summary>

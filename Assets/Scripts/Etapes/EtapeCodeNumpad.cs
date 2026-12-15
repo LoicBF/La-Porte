@@ -35,6 +35,13 @@ public class EtapeCodeNumpad : Etape
     {
         mauvaisEssais = 0;
         EnvoyerCode();
+        // Phase 2 : l'interrupteur en bas assombrit le corridor et allume le spot sur les têtes (LumieresCorridor).
+        foreach (LumieresCorridor corridor in FindObjectsByType<LumieresCorridor>(FindObjectsSortMode.None)) corridor.InterrupteurPhase2(true);
+    }
+
+    protected override void Sortir()
+    {
+        foreach (LumieresCorridor corridor in FindObjectsByType<LumieresCorridor>(FindObjectsSortMode.None)) corridor.InterrupteurPhase2(false);
     }
 
     void Update()   // seulement pendant cette étape (le gestionnaire désactive les autres)
