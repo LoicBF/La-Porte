@@ -18,6 +18,9 @@ using UnityEngine;
 ///  - À partir de l'étape des têtes (ToutAllumer) : l'énigme des couleurs est finie,
 ///    TOUT le corridor revient à 1, en blanc, sans scintillement, peu importe l'interrupteur et la poignée
 ///    (il faut bien voir les têtes). Branché sur « 2 - Indices » : Au Debut et Etat Final → ToutAllumer.
+///  - PHASE 2 (étape « 3 - Code du numpad », qui appelle InterrupteurPhase2) : interrupteur VERS LE BAS (lumière
+///    éteinte) = le corridor baisse (« Intensite Corridor Sombre ») et un SPOT sort de la ventilation et éclaire les
+///    têtes. Interrupteur vers le haut = l'éclairage normal revient. Le joueur voit que l'interrupteur fait quelque chose.
 ///
 /// À mettre sur l'objet « Lights ».
 /// </summary>
@@ -98,6 +101,115 @@ public class LumieresCorridor : MonoBehaviour
 
     /// <summary>Le plus grand tour vu de chaque côté depuis le lancement (« static » : survit au rechargement de la scène).</summary>
     static float tourMaxVuPositif, tourMaxVuNegatif;
+
+    [Header("Phase 1 : lumières de côté en mode couleurs")]
+    [Tooltip("Phase 1, interrupteur en bas (mode couleurs) : les lumières de CÔTÉ près de la caméra (light lefside, light rightside)\n" +
+             "restent allumées en blanc, à cette force (1 = normale, 0 = éteintes comme avant). Le couloir n'est plus tout noir\n" +
+             "et on voit encore le monstre. Les lumières du MILIEU jusqu'au fond restent éteintes (sauf les couleurs du code) :\n" +
+             "elles ne peuvent pas passer pour une couleur de la combinaison.")]
+    [Range(0f, 1f)] public float intensiteCotesModeCouleurs = 0.45f;
+
+    /// <summary>
+    /// La force minimum des lumières de côté en ce moment (0 hors du mode couleurs de la phase 1).
+    /// Lue par CopyLightIntensity sur light lefside / light rightside (qui copient light middle).
+    /// </summary>
+    public float IntensiteMinimumCotes { get; private set; }
+
+    /// <summary>Vrai si cette lumière est une des lumières du corridor (la rangée du milieu, dans « Lumieres »).</summary>
+    public bool Contient(Light lumiere) => lumiere != null && System.Array.IndexOf(lumieres, lumiere) >= 0;
+
+    [Header("Phase 2 : interrupteur en bas → spot sur les têtes")]
+    [Tooltip("Coché : pendant l'étape « 3 - Code du numpad », baisser l'interrupteur assombrit le corridor et allume un spot\n" +
+             "qui sort de la ventilation et éclaire les têtes. Le remonter remet l'éclairage normal.")]
+    public bool spotEnPhase2 = true;
+
+    [Tooltip("La force des lumières du corridor quand l'interrupteur est en bas en phase 2 (1 = normal, 0 = noir).\n" +
+             "Pas trop bas : le corridor doit rester lisible.")]
+    [Range(0f, 1f)] public float intensiteCorridorSombre = 0.3f;
+
+    [Tooltip("L'intensité du spot sur les têtes (les lumières du corridor sont à 1). Plus haut = visages plus clairs.\n" +
+             "Au-dessus de 1, les visages deviennent blancs (la couleur sature) : rester autour de 0,5 à 1.")]
+    [Range(0f, 10f)] public float intensiteSpotTetes = 1.3f;
+
+    [Tooltip("L'ouverture du cône du spot (degrés). Plus grand = éclaire plus large autour des têtes.")]
+    [Range(10f, 120f)] public float angleSpotTetes = 38f;
+
+    [Tooltip("La partie du cône à pleine force (degrés, plus petit que l'angle du spot) : le reste fond vers le bord.")]
+    [Range(0f, 120f)] public float angleInterieurSpotTetes = 15f;
+
+    [Tooltip("La portée du spot (mètres).")]
+    public float porteeSpotTetes = 4f;
+
+    public Color couleurSpot = new Color(1f, 0.95f, 0.85f);
+
+    [Tooltip("De combien (mètres) le spot est avancé vers la caméra du corridor, depuis la ventilation au-dessus des têtes.\n" +
+             "0 = pile au-dessus : il éclaire le dessus des têtes. Plus grand = il éclaire mieux les VISAGES.")]
+    public float spotVersLaCamera = 1f;
+
+    [Tooltip("Monte (+) ou descend (-) le spot par rapport aux emplacements des têtes (sous la ventilation), en mètres.")]
+    public float spotHauteur = 0f;
+
+    [Tooltip("Les têtes (vide = trouvées toutes seules).")]
+    public TetesQuiTombent tetes;
+
+    bool phase2;          // vrai pendant l'étape « 3 - Code du numpad » (InterrupteurPhase2)
+    float noirPhase2;     // 0 = éclairage normal, 1 = corridor sombre + spot (suit l'interrupteur, en fondu)
+    Light spot;
+
+    /// <summary>
+    /// Appelé par l'étape « 3 - Code du numpad » (Entrer : true, Sortir : false). Pendant ce temps, l'interrupteur
+    /// en bas assombrit le corridor et allume le spot sur les têtes.
+    /// </summary>
+    public void InterrupteurPhase2(bool actif)
+    {
+        phase2 = actif;
+        if (!actif && spot != null) spot.enabled = false;
+    }
+
+    /// <summary>Le corridor assombri + le spot : la force (0 à 1) suit l'interrupteur en fondu.</summary>
+    void MettreAJourPhase2()
+    {
+        bool voulu = spotEnPhase2 && phase2 && toutAllume && Capteurs.ModeCouleursAffiche;
+        noirPhase2 = dureeBasculeInterrupteur > 0f
+            ? Mathf.MoveTowards(noirPhase2, voulu ? 1f : 0f, Time.deltaTime / Mathf.Max(0.01f, dureeBasculeInterrupteur * 2f))
+            : (voulu ? 1f : 0f);
+
+        if (noirPhase2 <= 0f)
+        {
+            if (spot != null) spot.enabled = false;
+            return;
+        }
+
+        if (tetes == null) tetes = FindAnyObjectByType<TetesQuiTombent>();
+        if (tetes == null || !tetes.CentreDesTetes(out Vector3 cible, out Vector3 ventilation))
+        {
+            if (spot != null) spot.enabled = false;   // pas de têtes tombées : rien à éclairer
+            return;
+        }
+
+        if (spot == null)
+        {
+            var objet = new GameObject("Spot des têtes (phase 2, créé par LumieresCorridor)");
+            objet.transform.SetParent(transform, true);
+            spot = objet.AddComponent<Light>();
+            spot.type = LightType.Spot;
+            spot.shadows = LightShadows.None;   // il passe à travers le plafond, comme s'il sortait de la ventilation
+        }
+
+        // Depuis la ventilation, un peu avancé vers la caméra : la lumière arrive de face sur les visages.
+        Vector3 versCamera = Vector3.zero;
+        if (cameraCorridor != null) versCamera = Vector3.ProjectOnPlane(cameraCorridor.position - ventilation, Vector3.up).normalized;
+        Vector3 source = ventilation + versCamera * spotVersLaCamera + Vector3.up * spotHauteur;
+
+        spot.transform.position = source;
+        if ((cible - source).sqrMagnitude > 1e-4f) spot.transform.rotation = Quaternion.LookRotation(cible - source);
+        spot.spotAngle = angleSpotTetes;
+        spot.innerSpotAngle = Mathf.Min(angleInterieurSpotTetes, angleSpotTetes);
+        spot.range = porteeSpotTetes;
+        spot.color = couleurSpot;
+        spot.intensity = intensiteSpotTetes * noirPhase2;
+        spot.enabled = true;
+    }
 
     [Header("Scintillement (interrupteur fermé)")]
     [Tooltip("Interrupteur fermé : tourner la poignée fait scintiller les lumières à sa position.")]
@@ -215,6 +327,10 @@ public class LumieresCorridor : MonoBehaviour
         VerifierPoignee();
         AppliquerDegradeCouleurs();
         float apercu = Apercu();
+        MettreAJourPhase2();
+        // Phase 1, mode couleurs : les lumières de côté gardent un peu de blanc (CopyLightIntensity le lit).
+        IntensiteMinimumCotes = toutAllume ? 0f : intensiteCotesModeCouleurs * suitLaPoignee * intensiteActuelle;
+        float sombre = Mathf.Lerp(1f, intensiteCorridorSombre, noirPhase2);   // phase 2, interrupteur en bas
 
         for (int i = 0; i < lumieres.Length; i++)
         {
@@ -234,7 +350,7 @@ public class LumieresCorridor : MonoBehaviour
 
             // Mode couleurs : les lumières du code éclairent plus fort et plus loin (suit la bascule de l'interrupteur).
             float renfort = duCode ? Mathf.Lerp(1f, intensiteCouleurs, suitLaPoignee) : 1f;
-            lumieres[i].intensity = intensite * intensiteActuelle * renfort;
+            lumieres[i].intensity = intensite * intensiteActuelle * renfort * sombre;
 
             if (duCode && porteeCouleurs > 0f && porteesNormales != null && i < porteesNormales.Length)
                 lumieres[i].range = Mathf.Lerp(porteesNormales[i], porteeCouleurs, suitLaPoignee);
