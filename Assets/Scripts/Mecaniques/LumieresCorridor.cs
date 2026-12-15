@@ -112,16 +112,16 @@ public class LumieresCorridor : MonoBehaviour
     [Range(0f, 1f)] public float intensiteCorridorSombre = 0.3f;
 
     [Tooltip("L'intensité du spot sur les têtes (les lumières du corridor sont à 1). Plus haut = visages plus clairs.")]
-    [Range(0f, 10f)] public float intensiteSpot = 4f;
+    [Range(0f, 10f)] public float intensiteSpot = 1.5f;
 
     [Tooltip("L'ouverture du cône du spot (degrés). Plus grand = éclaire plus large autour des têtes.")]
-    [Range(10f, 120f)] public float angleSpot = 55f;
+    [Range(10f, 120f)] public float angleSpot = 45f;
 
     [Tooltip("La partie du cône à pleine force (degrés, plus petit que l'angle du spot) : le reste fond vers le bord.")]
-    [Range(0f, 120f)] public float angleInterieurSpot = 30f;
+    [Range(0f, 120f)] public float angleInterieurSpot = 15f;
 
     [Tooltip("La portée du spot (mètres).")]
-    public float porteeSpot = 6f;
+    public float porteeSpot = 4.5f;
 
     public Color couleurSpot = new Color(1f, 0.95f, 0.85f);
 
