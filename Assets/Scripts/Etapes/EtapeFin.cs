@@ -98,6 +98,7 @@ public class EtapeFin : Etape, IApercuEcranTitre
 
         // 1. Le monstre disparaît dans une coupure de courant (s'il est venu pendant la partie).
         yield return MonstreDirecteur.Victoire();
+        JournauxQuiTombent.ToutFaireDisparaitre();   // déjà fait pendant le noir; ici si le monstre n'est jamais venu
         ConfettisFin.LancerTous();   // des confettis tombent du plafond de la chambre
 
         // 2. Les têtes remontent, la clé tombe, le concierge arrive... et on attend qu'il soit reparti.

@@ -20,6 +20,8 @@ using UnityEngine.SceneManagement;
 ///                                                 concierge : concierge-pas-1, -2… (au hasard),
 ///                                                 cle-prendre (quand il attrape la clé)
 ///   AU HASARD : creepy-1, creepy-2… (SonsCreepy : un son à des moments au hasard, chambre ou corridor)
+///   FIN : pop-confettis (chambre, avec les confettis)
+///   MONSTRE : apparition-monstre (les deux : les lumières se rallument à l'intro et on le voit)
 ///
 /// Les pas (concierge-pas-N, monstre-pas-N) passent par un AudioEvent (le script de House Breach) :
 /// une variante au hasard à chaque pas, avec un pitch et un volume au hasard. Créés à côté des fichiers
@@ -160,7 +162,7 @@ public static class SonsLaPorte
         List<string> monstre = new List<string>();
         foreach (string nom in clips.Keys)
         {
-            if (nom.Contains("monstre") || nom.StartsWith("jumpscare")) { utilises.Add(nom); monstre.Add(nom); }
+            if (nom != "apparition-monstre" && (nom.Contains("monstre") || nom.StartsWith("jumpscare"))) { utilises.Add(nom); monstre.Add(nom); }
         }
         if (monstre.Count > 0) rapport.Add($"• Prêts pour le monstre (branchés avec ses animations) : {string.Join(", ", monstre)}");
 
@@ -177,6 +179,26 @@ public static class SonsLaPorte
             rapport.Add($"✔ Sons creepy (au hasard) ← {string.Join(", ", creepy.ConvertAll(c => c.name))}");
         }
         else rapport.Add("— Sons creepy : pas de fichiers « creepy-1 », « creepy-2 »…");
+
+        // --- Fin : le pop des confettis, dans la chambre ---
+        ConfettisFin confettis = Object.FindFirstObjectByType<ConfettisFin>(FindObjectsInactive.Include);
+        if (confettis != null)
+        {
+            Undo.RecordObject(confettis, "Brancher les sons");
+            confettis.son = Son("Confettis", Espace.Chambre, "pop-confettis", confettis.son);
+            EditorUtility.SetDirty(confettis);
+        }
+        else rapport.Add("— Pas de « Confettis de la chambre » dans la scène : pop-confettis pas branché");
+
+        // --- Le monstre apparaît (intro) : quand les lumières se rallument, les deux écrans ---
+        MonstreDirecteur directeur = Object.FindFirstObjectByType<MonstreDirecteur>(FindObjectsInactive.Include);
+        if (directeur != null)
+        {
+            Undo.RecordObject(directeur, "Brancher les sons");
+            directeur.sonApparition = Son("Apparition du monstre", Espace.LesDeux, "apparition-monstre", directeur.sonApparition);
+            EditorUtility.SetDirty(directeur);
+        }
+        else rapport.Add("— Pas de MonstreDirecteur dans la scène : apparition-monstre pas branché");
 
         Undo.RecordObject(interactions, "Brancher les sons");
         interactions.sonHeurtoir      = Son("Heurtoir (lampe qui tremble)", Espace.Chambre, "lamp-moving", interactions.sonHeurtoir);

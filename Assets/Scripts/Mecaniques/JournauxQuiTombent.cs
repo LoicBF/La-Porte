@@ -218,6 +218,30 @@ public class JournauxQuiTombent : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Victoire : les journaux tombés sur la table disparaissent (l'énigme est finie). Ceux de l'étagère restent.
+    /// Appelé pendant le noir de la victoire : quand la lumière revient, la table est vide.
+    /// </summary>
+    public static void ToutFaireDisparaitre()
+    {
+        foreach (JournauxQuiTombent j in FindObjectsByType<JournauxQuiTombent>(FindObjectsSortMode.None)) j.FaireDisparaitre();
+    }
+
+    public void FaireDisparaitre()
+    {
+        StopAllCoroutines();
+        enCours = 0;
+        if (tombe == null) return;
+        int n = 0;
+        for (int i = 0; i < journaux.Length && i < tombe.Length; i++)
+        {
+            if (!tombe[i] || journaux[i] == null || !journaux[i].gameObject.activeSelf) continue;
+            journaux[i].gameObject.SetActive(false);
+            n++;
+        }
+        if (n > 0) Debug.Log($"[Journaux] Victoire : les {n} journaux de la table disparaissent.");
+    }
+
     IEnumerator LacherUnAUn()
     {
         float avant = delaiAvantLePremier;

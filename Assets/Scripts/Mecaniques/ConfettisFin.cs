@@ -7,7 +7,7 @@ using UnityEngine;
 /// les confettis sortent du plafond au lieu d'apparaître dans l'air.
 /// Le système de particules est construit par le script : il n'y a rien à régler dans un composant Particle System.
 /// L'étape Fin les lance juste après que le monstre a disparu (ConfettisFin.LancerTous).
-/// Les confettis tombent en tournoyant, se posent sur le sol (« Hauteur Sol ») et y restent un moment.
+/// Les confettis tombent en tournoyant, se posent sur le sol (« Hauteur Sol ») et y restent, immobiles, jusqu'à la fin de l'expérience.
 /// </summary>
 public class ConfettisFin : MonoBehaviour
 {
@@ -35,7 +35,19 @@ public class ConfettisFin : MonoBehaviour
     [Tooltip("Hauteur du sol de la chambre (Y, dans la scène) : les confettis s'y posent.")]
     public float hauteurSol = 0f;
 
-    [Tooltip("Secondes avant qu'un confetti disparaisse (posé au sol), au hasard entre les deux.")]
+    [Header("La table (les confettis s'y posent aussi)")]
+    [Tooltip("Le centre de la table (dans la scène). Le modèle « Table » de Couloir.fbx : dessus à 0,51 m.")]
+    public Vector3 centreTable = new Vector3(-0.586f, 0.255f, -1.947f);
+    [Tooltip("La taille de la table (mètres) : largeur (X), hauteur (Y), profondeur (Z).")]
+    public Vector3 tailleTable = new Vector3(1.3f, 0.51f, 0.86f);
+    [Tooltip("La rotation de la table autour de la verticale (degrés).")]
+    public float rotationTable = 5.1f;
+
+    [Tooltip("Décoché : les confettis restent jusqu'à la fin de l'expérience (la scène est rechargée pour les prochains joueurs).\n" +
+             "Coché : chacun disparaît après « Duree » secondes.")]
+    public bool disparaitre = false;
+
+    [Tooltip("Avec « Disparaitre » coché : secondes avant qu'un confetti disparaisse, au hasard entre les deux.")]
     public Vector2 duree = new Vector2(9f, 14f);
 
     [Tooltip("Les couleurs, choisies au hasard pour chaque confetti (8 au plus).")]
@@ -44,6 +56,9 @@ public class ConfettisFin : MonoBehaviour
         new Color(0.95f, 0.20f, 0.25f), new Color(1f, 0.85f, 0.15f), new Color(0.20f, 0.75f, 1f),
         new Color(0.30f, 0.90f, 0.35f), new Color(1f, 0.40f, 0.85f), new Color(1f, 0.55f, 0.10f), Color.white
     };
+
+    [Tooltip("Le « pop » des confettis (pop-confettis), dans la chambre. Branché par « La Porte → Brancher les sons ».")]
+    public AudioSource son;
 
     ParticleSystem particules;
 
@@ -70,6 +85,7 @@ public class ConfettisFin : MonoBehaviour
         if (attente > 0f) yield return new WaitForSeconds(attente);
         particules.Clear();
         particules.Play();
+        if (son != null && son.clip != null) son.Play();
         Debug.Log("[Fin] Confettis dans la chambre.");
     }
 
@@ -83,7 +99,9 @@ public class ConfettisFin : MonoBehaviour
         principal.playOnAwake = false;
         principal.loop = false;
         principal.duration = Mathf.Max(0.1f, etalement);
-        principal.startLifetime = new ParticleSystem.MinMaxCurve(duree.x, duree.y);
+        principal.startLifetime = disparaitre
+            ? new ParticleSystem.MinMaxCurve(duree.x, duree.y)
+            : new ParticleSystem.MinMaxCurve(3600f);   // une heure : ils restent jusqu'au rechargement de la scène
         principal.startSpeed = new ParticleSystem.MinMaxCurve(0f, 0.4f);
         principal.startSize = new ParticleSystem.MinMaxCurve(taille.x, taille.y);
         principal.startRotation3D = true;
@@ -106,22 +124,23 @@ public class ConfettisFin : MonoBehaviour
         forme.shapeType = ParticleSystemShapeType.Box;
         forme.scale = new Vector3(zone.x, 0.05f, zone.y);
         forme.rotation = Vector3.zero;
+        forme.randomDirectionAmount = 1f;
 
-        // Ils tournoient en tombant (sur les 3 axes : on voit leurs deux faces).
-        var rotation = particules.rotationOverLifetime;
+        // Ils tournoient en tombant (sur les 3 axes : on voit leurs deux faces). La rotation dépend de leur VITESSE :
+        // posés au sol (vitesse 0), ils ne tournent plus.
+        var ancienneRotation = particules.rotationOverLifetime;
+        ancienneRotation.enabled = false;
+        var rotation = particules.rotationBySpeed;
         rotation.enabled = true;
         rotation.separateAxes = true;
-        rotation.x = new ParticleSystem.MinMaxCurve(-6f, 6f);
-        rotation.y = new ParticleSystem.MinMaxCurve(-4f, 4f);
-        rotation.z = new ParticleSystem.MinMaxCurve(-6f, 6f);
+        rotation.range = new Vector2(0f, 0.5f);   // pleine rotation à partir de 0,5 m/s
+        rotation.x = TourneSelonVitesse(6f);
+        rotation.y = TourneSelonVitesse(4f);
+        rotation.z = TourneSelonVitesse(6f);
 
-        // Un peu de vent : ils flottent de côté au lieu de tomber droit.
+        // Pas de « bruit » (vent) : il les ferait glisser sur le sol. Ils partent plutôt dans des directions au hasard.
         var bruit = particules.noise;
-        bruit.enabled = true;
-        bruit.strength = 0.35f;
-        bruit.frequency = 0.6f;
-        bruit.scrollSpeed = 0.3f;
-        bruit.damping = true;
+        bruit.enabled = false;
 
         // Ils ralentissent dans l'air (sinon ils tombent comme des cailloux).
         var frein = particules.limitVelocityOverLifetime;
@@ -129,11 +148,15 @@ public class ConfettisFin : MonoBehaviour
         frein.limit = 0.9f;
         frein.dampen = 0.15f;
 
-        // Le sol : ils s'y posent et ne bougent plus.
+        // Le sol et la table : ils s'y posent et ne bougent plus. La chambre n'a pas de colliders :
+        // le script crée deux boîtes invisibles (« Collisions des confettis »), qui ne servent qu'aux confettis.
+        CreerLesCollisions();
         var collision = particules.collision;
         collision.enabled = true;
-        collision.type = ParticleSystemCollisionType.Planes;
-        collision.SetPlane(0, Sol());
+        collision.type = ParticleSystemCollisionType.World;
+        collision.mode = ParticleSystemCollisionMode.Collision3D;
+        collision.quality = ParticleSystemCollisionQuality.High;
+        collision.collidesWith = ~0;
         collision.dampen = 1f;
         collision.bounce = 0f;
         collision.lifetimeLoss = 0f;
@@ -149,17 +172,44 @@ public class ConfettisFin : MonoBehaviour
         else Debug.LogWarning("[Fin] Confettis : aucun matériau (Assets/Materials/Confettis). Ils risquent d'être roses ou invisibles.");
     }
 
-    Transform Sol()
+    /// <summary>Tourne de −max à +max (au hasard) à pleine vitesse, pas du tout à l'arrêt.</summary>
+    static ParticleSystem.MinMaxCurve TourneSelonVitesse(float max)
     {
-        Transform sol = transform.Find("Sol des confettis");
-        if (sol == null)
+        return new ParticleSystem.MinMaxCurve(max,
+            new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(1f, -1f)),
+            new AnimationCurve(new Keyframe(0f, 0f), new Keyframe(1f, 1f)));
+    }
+
+    void CreerLesCollisions()
+    {
+        Transform groupe = transform.Find("Collisions des confettis");
+        if (groupe == null)
         {
-            sol = new GameObject("Sol des confettis").transform;
-            sol.SetParent(transform, false);
+            groupe = new GameObject("Collisions des confettis").transform;
+            groupe.SetParent(transform, false);
         }
-        sol.position = new Vector3(transform.position.x, hauteurSol, transform.position.z);
-        sol.rotation = Quaternion.identity;   // un plan horizontal : son « haut » (Y) pointe vers le plafond
-        return sol;
+
+        // Le sol : une boîte mince sous la zone, son dessus à « Hauteur Sol ».
+        Boite(groupe, "Sol", new Vector3(transform.position.x, hauteurSol - 0.05f, transform.position.z),
+              Quaternion.identity, new Vector3(zone.x + 4f, 0.1f, zone.y + 4f));
+        // La table.
+        Boite(groupe, "Table", centreTable, Quaternion.Euler(0f, rotationTable, 0f), tailleTable);
+    }
+
+    static void Boite(Transform groupe, string nom, Vector3 centre, Quaternion rotation, Vector3 taille)
+    {
+        Transform objet = groupe.Find(nom);
+        if (objet == null)
+        {
+            objet = new GameObject(nom).transform;
+            objet.SetParent(groupe, false);
+        }
+        objet.SetPositionAndRotation(centre, rotation);
+        objet.localScale = Vector3.one;
+        BoxCollider boite = objet.GetComponent<BoxCollider>();
+        if (boite == null) boite = objet.gameObject.AddComponent<BoxCollider>();
+        boite.size = taille;
+        boite.center = Vector3.zero;
     }
 
     ParticleSystem.MinMaxGradient CouleursAuHasard()
@@ -181,6 +231,8 @@ public class ConfettisFin : MonoBehaviour
         Gizmos.color = Color.magenta;
         Gizmos.DrawWireCube(transform.position, new Vector3(zone.x, 0.05f, zone.y));
         Gizmos.DrawWireCube(new Vector3(transform.position.x, hauteurSol, transform.position.z), new Vector3(zone.x, 0f, zone.y));
+        Gizmos.matrix = Matrix4x4.TRS(centreTable, Quaternion.Euler(0f, rotationTable, 0f), Vector3.one);
+        Gizmos.DrawWireCube(Vector3.zero, tailleTable);
     }
 #endif
 }

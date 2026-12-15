@@ -166,7 +166,8 @@ public class LumieresCorridor : MonoBehaviour
     {
         TrierDeLaCameraVersLeFond();
         position = PositionVisee();   // pas de glissement au démarrage
-        suitLaPoignee = Capteurs.InterrupteurAllume && !toutAllume ? 1f : 0f;
+        suitLaPoignee = Capteurs.ModeCouleursAffiche && !toutAllume ? 1f : 0f;
+        modeAffiche = Capteurs.ModeCouleursAffiche;
         intensiteActuelle = toutAllume ? intensiteToutAllume : intensiteMax;
         dernierAnglePoignee = Capteurs.AnglePoignee;
 
@@ -202,7 +203,9 @@ public class LumieresCorridor : MonoBehaviour
         // (même vitesse peu importe les FPS).
         float lissage = 1f - Mathf.Exp(-vitesse * Time.deltaTime);
         position = Mathf.Lerp(position, PositionVisee(), lissage);
-        bool modeEnigme = Capteurs.InterrupteurAllume && !toutAllume;
+        // L'intro du monstre finit (elle se joue en mode lumières) : le corridor rejoint le mode de l'interrupteur.
+        if (Capteurs.ModeCouleursAffiche != modeAffiche) QuandInterrupteur(Capteurs.ModeCouleursAffiche);
+        bool modeEnigme = Capteurs.ModeCouleursAffiche && !toutAllume;
         float cibleMode = modeEnigme ? 1f : 0f;
         suitLaPoignee = dureeBasculeInterrupteur > 0f
             ? Mathf.MoveTowards(suitLaPoignee, cibleMode, Time.deltaTime / dureeBasculeInterrupteur)
@@ -263,7 +266,7 @@ public class LumieresCorridor : MonoBehaviour
         if (Mathf.Abs(angle - dernierAnglePoignee) <= seuilMouvementPoignee) return;   // ignore le petit bruit du capteur
         dernierAnglePoignee = angle;
 
-        if (!scintillerSiFerme || Capteurs.InterrupteurAllume || toutAllume || debutScintillement == null) return;
+        if (!scintillerSiFerme || Capteurs.ModeCouleursAffiche || toutAllume || debutScintillement == null) return;
 
         // La lumière la plus proche de la position de la poignée (les deux, si elle est entre deux).
         float cible = PositionVisee();
@@ -287,8 +290,12 @@ public class LumieresCorridor : MonoBehaviour
         return temps < DureeScintillement ? courbeScintillement.Evaluate(temps) : 1f;
     }
 
-    void QuandInterrupteur(bool allume)
+    bool modeAffiche;   // le dernier mode affiché (Capteurs.ModeCouleursAffiche)
+
+    void QuandInterrupteur(bool _)
     {
+        bool allume = Capteurs.ModeCouleursAffiche;   // pendant l'intro du monstre : toujours le mode lumières
+        modeAffiche = allume;
         // On allume l'interrupteur : aperçu des couleurs avant qu'elles s'éteignent. On le ferme : plus d'aperçu.
         debutApercu = allume && !toutAllume ? Time.time : -100f;
         MettreAJourCouleurs();
@@ -338,7 +345,7 @@ public class LumieresCorridor : MonoBehaviour
             couleurCible[i] = couleurBlanche;
         }
 
-        bool couleursDuCode = Capteurs.InterrupteurAllume && !toutAllume;   // seulement pendant l'énigme
+        bool couleursDuCode = Capteurs.ModeCouleursAffiche && !toutAllume;   // seulement pendant l'énigme
         ReglagesJeu reglages = ReglagesJeu.Instance;
         if (couleursDuCode && reglages == null)
         {

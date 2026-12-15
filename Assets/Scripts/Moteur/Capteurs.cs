@@ -118,6 +118,13 @@ public class Capteurs : MonoBehaviour
     public static bool InteractionsBloquees => MonstreDirecteur.IntroEnCours;
 
     /// <summary>
+    /// Ce que les LUMIÈRES affichent : le mode couleurs (InterrupteurAllume), SAUF pendant l'intro du monstre,
+    /// qui se joue toujours en mode lumières (plafond de la chambre allumé, corridor en blanc) : on doit voir le monstre,
+    /// même si l'interrupteur physique est levé au début de l'expérience. Après l'intro, les lumières suivent l'interrupteur.
+    /// </summary>
+    public static bool ModeCouleursAffiche => InterrupteurAllume && !MonstreDirecteur.IntroEnCours;
+
+    /// <summary>
     /// La couleur de la LED de l'Arduino (« currentIndex » : sa place dans ReglagesJeu → Couleurs Hex),
     /// ou -1 tant que TouchDesigner ne l'a jamais envoyée. « static » : l'Arduino garde sa couleur quand la scène recommence.
     /// </summary>

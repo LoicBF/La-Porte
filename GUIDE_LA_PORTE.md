@@ -228,10 +228,10 @@ Le monstre de Loïc (`Assets/Model/Monstre.fbx`) joue sur les deux écrans en m�
 
 | Moment | Ce qui se passe |
 |---|---|
-| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). Les lumières **clignotent et s'éteignent** (les vraies lumières de la scène : voir « La coupure de courant » plus bas). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est juste devant la porte (tout près de l'œilleton) puis repart au fond du corridor (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
+| **Intro** | L'écran titre est passé : la scène reste visible *Secondes Avant Intro* (3 s). **Toute l'intro se joue en mode lumières** (plafond de la chambre allumé, lampe éteinte, corridor en blanc), **peu importe la position de l'interrupteur** : on doit voir le monstre. Juste après l'intro, les lumières suivent l'interrupteur (`Capteurs.ModeCouleursAffiche`). Les lumières **clignotent et s'éteignent** (les vraies lumières de la scène : voir « La coupure de courant » plus bas). Dans le noir, la porte de la chambre s'ouvre et le monstre apparaît. Les lumières se rallument : il est là, immobile 1 s, puis il fait son intro : dans le corridor, il est juste devant la porte (tout près de l'œilleton) puis repart au fond du corridor (`Porte_Repart`); dans la chambre, il marche puis sort par la porte (`Debut_Piece`). Sons `intro-monstre-corridor` et `intro-monstre-chambre` |
 | **Avancées** | Ensuite, **toutes les 30 s** (60 s en 4 minutes), il avance d'un cran (4 avancées) : 1. il réapparaît au fond du corridor; 2. il s'approche; 3. il sort au coin du corridor avec son os, et dans la chambre sa tête passe par la porte (`Piece_Etape3`); 4. il est juste devant l'œilleton, et sa tête reste dans la porte de la chambre |
 | **La clé** (après l'énigme des couleurs) | Au début de l'étape « 2 - Indices », **avant** que les têtes et les journaux tombent : il passe le bras par la porte de la chambre et prend **la clé de la scène** (`Couloir/Key`, sur la table encore vide), puis repart avec elle (`Cles_Table`, son `cle-prendre`). Sa propre clé (celle du FBX de Loïc) est toujours cachée. Sa tête n'apparaît dans la porte de la chambre (avancées 3 et 4) qu'**après** : si les joueurs sont lents, elle arrive juste après la prise de la clé. Le menu a placé la clé là où sa main se referme (la clé suit l'os de sa main) |
-| **Victoire** (bon code avant la fin) | Les lumières clignotent et s'éteignent **3 s**; elles se rallument : **le monstre a disparu**. Puis la fin habituelle (têtes, clé, concierge) |
+| **Victoire** (bon code avant la fin) | Les lumières clignotent et s'éteignent **3 s**; elles se rallument : **le monstre a disparu**, et **les journaux de la table aussi** (l'énigme est finie; ceux de l'étagère restent). Puis la fin habituelle (têtes, clé, concierge) |
 | **Temps fini** (une avancée après la 4e : 2 min, ou 4 min) | Les lumières **clignotent et s'éteignent, et ne se rallument pas**. **3 s** plus tard, dans le noir : **jumpscare** sur les deux écrans (le monstre surgit dans une boîte noire, son `jumpscare`, les deux enceintes), puis l'expérience recommence au début |
 
 **La coupure de courant** (intro, victoire, temps fini, marqueurs `evt_lumiere` de Loïc) se passe **dans la scène** (`Coupure`, créé tout seul) : toutes les lumières (Light) clignotent et s'éteignent pour vrai, les plafonniers, l'ampoule de la lampe et celle du ventilateur aussi. Les horloges (chambre et corridor) restent allumées, et le tableau phosphorescent se met à briller dans le noir. Les **aperçus du panneau debug** montrent donc la même chose que les écrans des joueurs, **jumpscare compris** (ils suivent les caméras du jumpscare quand elles remplacent celles des joueurs). Les lumières sont baissées seulement au moment du rendu : dans l'Inspector, leur *Intensity* ne bouge pas pendant une coupure.
@@ -355,7 +355,7 @@ Le même écran que l'écran titre (fond noir, le logo qui bat), avec le texte *
 
 Les objets sont en pause pendant l'écran de fin (comme pendant l'écran titre). Le panneau opérateur affiche le temps avant le retour à l'écran titre. Si le concierge reste bloqué, l'écran de fin arrive quand même 60 s après le bon code.
 
-**Les confettis (chambre).** L'objet `Confettis de la chambre`, juste au-dessus du plafond de la chambre (`ConfettisFin`) : 0,5 s après la coupure de courant (*Attente*), environ 400 confettis de couleur sortent du plafond **petit à petit** pendant 3 s (*Etalement* : quelques-uns, puis de plus en plus, puis ça se calme). Ils tournoient, se posent sur le sol et disparaissent après 9 à 14 s. Le script construit les particules lui-même. Autres réglages : *Nombre*, *Zone* (largeur × profondeur), *Taille*, *Gravite* (plus petit = ils flottent plus longtemps), *Hauteur Sol*, *Duree*, *Couleurs*. Le matériau `Assets/Materials/Confettis` est un PSXLit opaque, sans éclairage, visible des deux côtés. Si on les voit apparaître dans l'air : monter l'objet (Y) au-dessus du plafond.
+**Les confettis (chambre).** L'objet `Confettis de la chambre`, juste au-dessus du plafond de la chambre (`ConfettisFin`) : 0,5 s après la coupure de courant (*Attente*), environ 400 confettis de couleur sortent du plafond **petit à petit** pendant 3 s (*Etalement* : quelques-uns, puis de plus en plus, puis ça se calme). Ils tournoient en tombant (la rotation suit leur vitesse : posés, ils ne bougent plus), se posent **sur la table** et sur le sol, et **restent jusqu'à la fin de l'expérience** (case *Disparaitre* : cochée, ils disparaissent après *Duree*, 9 à 14 s). La chambre n'a pas de colliders : le script crée deux boîtes invisibles pour eux (`Collisions des confettis` : le sol et la table; réglages *Centre Table*, *Taille Table*, *Rotation Table*, la boîte rose quand l'objet est sélectionné). Le script construit les particules lui-même. Autres réglages : *Nombre*, *Zone* (largeur × profondeur), *Taille*, *Gravite* (plus petit = ils flottent plus longtemps), *Hauteur Sol*, *Duree*, *Couleurs*. Le matériau `Assets/Materials/Confettis` est un PSXLit opaque, sans éclairage, visible des deux côtés. Si on les voit apparaître dans l'air : monter l'objet (Y) au-dessus du plafond.
 
 **Le concierge arrive avec la clé.** Ses points `depart` et `sortie` sont juste hors de l'image (X = 3,8) : il n'apparaît pas d'un coup. Il se met à marcher dès que la clé tombe (*Attente Avant D Entrer* = 0), à 1,5 m/s (*Vitesse Marche*), et arrive devant la clé environ 2 s plus tard. S'il apparaît encore d'un coup : `depart` un peu plus à droite (X plus grand). S'il arrive trop tard : un peu plus à gauche (mais pas dans l'image).
 
@@ -595,7 +595,7 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 | Fichier | Quand | Pièce |
 |---|---|---|
 | `bonne-couleur` | Étape 1 : bonne couleur | Chambre |
-| `mauvaise-couleur` | Étape 1 : erreur au 1er choix | Chambre |
+| `mauvaise-couleur` | Étape 1 : erreur au 1er choix. C'est le `error2.wav` de Gabriel (décembre) | Chambre |
 | `mauvaise-combinaison` | Étape 1 : erreur après au moins une bonne couleur (on perd sa progression). C'est le `error.wav` de Gabriel (décembre), plus fort que les autres feedbacks pour passer par-dessus l'ambiance | Chambre |
 | `bonne-combinaison` | Étape 1 : combinaison réussie | Chambre |
 | `spark` | Les étincelles de la prise (sonnette, lampe éteinte) | Chambre |
@@ -606,8 +606,10 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 | `journal-tombe` | Chaque journal qui glisse de l'étagère | Chambre |
 | `ambiance-appart` / `ambiance-corridor` | La trame sonore en **2 minutes** : du coup de sonnette à la fin, sans coupure (`AmbianceContinue`, voir plus bas) | Chambre / Corridor |
 | `ambiance-appart-tres-long` / `ambiance-corridor-tres-long` | La même trame en **4 minutes** (260 s) : jouée à la place quand l'opérateur choisit 4 minutes | Chambre / Corridor |
-| `bon-code` / `porte-ouverte` | Étape 3 : bon code / étape 4 : la porte s'ouvre | Les deux |
-| `mauvais-code` | Étape 3 : mauvais code | Chambre |
+| `bon-code` / `porte-ouverte` | Étape 3 : bon code au numpad (`bon-code-numpad.wav` de Gabriel, dans `Interactions/Appart/Numpad`) / étape 4 : la porte s'ouvre | Les deux |
+| `mauvais-code` | Étape 3 : mauvais code au numpad (`mauvais-code-numpad.wav` de Gabriel) | Chambre |
+| `pop-confettis` | Étape 4 : les confettis tombent dans la chambre (`ConfettisFin`, avec le 1er confetti) | Chambre |
+| `apparition-monstre` | L'intro du monstre : les lumières se rallument et on le voit (`jumpscare-apparition-monstre.wav` de Gabriel, renommé pour ne pas être pris pour le jumpscare de la fin). *Son Apparition* sur `MonstreDirecteur` | Les deux |
 | `concierge-pas-1`, `-2`… | Étape 4 : chaque pas du concierge (voir plus bas) | Corridor |
 | `cle-prendre` | Étape 4 : le concierge attrape la clé, puis la glisse dans la fente de la porte (calé sur *Moment Main Sur Cle* / *Moment Main Dans Fente*; les *Avance Son…* = le silence au début du fichier). Aussi au début de l'étape 2 : le monstre prend la clé de la table (menu **Brancher le monstre**) | Corridor (concierge) / Chambre (monstre) |
 | `intro-monstre-corridor` / `intro-monstre-chambre` | L'intro du monstre, en même temps que son animation (menu **Brancher le monstre**, section 4) | Corridor / Chambre |
@@ -620,7 +622,7 @@ Le volume d'**un** son : `Volume` sur son `SortieSon`.
 
 **Les pas (au hasard, comme dans House Breach).** Chaque pas joue une variante au hasard, avec un pitch (hauteur et vitesse) et un volume au hasard. C'est le script `AudioEvent` de House Breach : le menu crée `Concierge_Pas.asset` et `Monstre_Pas.asset` à côté des fichiers. **Pour régler** : sélectionner l'asset → *Pitch Range* (ex. 0,9 à 1,1) et *Volume Range*. Le menu ne touche plus jamais à ces réglages; il ajoute seulement les nouvelles variantes (`concierge-pas-5`…). Le concierge a un `SonsDePas` : ses pas viennent de **4 Animation Events `Pas`** placés à la main sur le clip *Marche* (`Concierge_Walk.fbx` → onglet Animation → Events), *Detecter Les Pieds* décoché. Pour décaler un pas : déplacer son event, puis **Apply**. La case *Journal* écrit chaque pas dans la Console (diagnostic). Le monstre : pareil, des Animation Events `Pas` sur ses animations dans `Monstre.fbx` (section 4, « Les pas des avancées »).
 
-**Les sons creepy** (`SonsCreepy`, sur `Sons / Corridor (droite) / Sons creepy (au hasard)`) : pendant la partie (jamais à l'écran titre ni pendant l'intro du monstre), un des fichiers `creepy-N` joue à un moment au hasard, jamais le même deux fois de suite, avec un pitch un peu différent. Réglages : *Attente* (20 à 60 s entre deux sons, comptées à partir de la fin du précédent), *Pitch* (0,9 à 1,05), *Piece Au Hasard* (coché : chambre **ou** corridor au hasard; décoché : la pièce du `SortieSon`), *Journal* (écrit chaque son dans la Console). Le volume : sur le `SortieSon`. Pour en ajouter : `creepy-3.wav` dans `Assets/Audio/Creepy`, puis refaire **Brancher les sons**.
+**Les sons creepy** (`SonsCreepy`, sur `Sons / Corridor (droite) / Sons creepy (au hasard)`) : pendant l'**attente des joueurs (écran titre)** et pendant la partie (jamais pendant l'intro du monstre : un son de l'écran titre est coupé quand elle commence; ni **après le bon code** : à la victoire, un son creepy en cours est coupé, pour ne pas mêler la peur à la fin heureuse), un des fichiers `creepy-N` joue à un moment au hasard, jamais le même deux fois de suite, avec un pitch un peu différent. Réglages : *Attente* (20 à 60 s entre deux sons, comptées à partir de la fin du précédent), *Pitch* (0,9 à 1,05), *Piece Au Hasard* (coché : chambre **ou** corridor au hasard; décoché : la pièce du `SortieSon`), *Journal* (écrit chaque son dans la Console). Le volume : sur le `SortieSon`. Pour en ajouter : `creepy-3.wav` dans `Assets/Audio/Creepy`, puis refaire **Brancher les sons**.
 
 **Le style PS1 des fichiers** : avant de les mettre dans `Assets/Audio`, tous les fichiers de Gabriel passent par `Outils/ps1_crush.py` avec **exactement** ces réglages (ceux de tous les sons du jeu) :
 
@@ -634,8 +636,10 @@ Les originaux ne sont pas modifiés : le résultat va dans `<dossier>_PS1`.
 
 | Cible | Sons |
 |---|---|
-| −9 | `mauvaise-combinaison` (l'ambiance 4 minutes de la chambre monte jusqu'à −11,3 : à −12, l'erreur était couverte) |
-| −12 | `bonne-couleur`, `mauvaise-couleur`, `bonne-combinaison`, `cle-prendre`, `creepy-N` |
+| −9 | `mauvaise-combinaison`, `mauvaise-couleur` (−10, limité par sa crête), `bon-code`, `mauvais-code` (l'ambiance 4 minutes de la chambre monte jusqu'à −11,3 : à −12, ces feedbacks étaient couverts) |
+| −8,6 | `apparition-monstre` (limité par sa crête) |
+| −12,3 | `pop-confettis` (limité par sa crête) |
+| −12 | `bonne-couleur`, `bonne-combinaison`, `cle-prendre`, `creepy-N` |
 | −13 | `monstre-pas-N` |
 | −14 | `lum-corridor-allume`, `lum-corridor-eteint` |
 | −15 | `concierge-pas-N`, `lamp-on`, `lamp-off`, `journal-tombe`, `intro-monstre-*` |

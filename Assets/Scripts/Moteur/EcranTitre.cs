@@ -108,6 +108,10 @@ public class EcranTitre : MonoBehaviour
     readonly Image[,] pastilles = new Image[4, 2];
     readonly Image[,] halos = new Image[4, 2];
     readonly bool[,] prets = new bool[4, 2];
+    // La rangée des pastilles de chaque écran, et son écart sous le texte : elle suit la hauteur du texte AFFICHÉ
+    // (1 ou 2 lignes), pour ne pas laisser une ligne vide entre la consigne et les pastilles.
+    readonly RectTransform[] rangees = new RectTransform[4];
+    readonly float[] ecartsJoueurs = new float[4];
     static Sprite disque, disqueDoux;
 
     float coup;             // petit battement en plus quand un des deux joueurs fait sa part (0 à 1)
@@ -291,6 +295,7 @@ public class EcranTitre : MonoBehaviour
         {
             if (texte != null && texte.text != nouveau) texte.text = nouveau;
         }
+        for (int i = 0; i < textes.Length; i++) PlacerLesPastilles(i);
     }
 
     /// <summary>Change le texte d'UN SEUL écran (Chambre = visiteur, Corridor = locataire) et de son aperçu.</summary>
@@ -299,7 +304,22 @@ public class EcranTitre : MonoBehaviour
         for (int i = ecran; i < textes.Length; i += 2)
         {
             if (textes[i] != null && textes[i].text != nouveau) textes[i].text = nouveau;
+            PlacerLesPastilles(i);
         }
+    }
+
+    /// <summary>
+    /// Les pastilles juste sous le texte affiché : une consigne d'une ligne ne laisse pas la place vide d'une 2e ligne.
+    /// Le logo et le texte ne bougent pas (ils sont placés pour le plus long des textes possibles).
+    /// </summary>
+    void PlacerLesPastilles(int ecran)
+    {
+        RectTransform rangee = rangees[ecran];
+        Text texte = textes[ecran];
+        if (rangee == null || texte == null || sansLogo) return;
+        float hauteur = Mathf.Max(texte.preferredHeight, texte.fontSize);
+        RectTransform zone = texte.rectTransform;
+        rangee.anchoredPosition = new Vector2(0f, zone.anchoredPosition.y - hauteur - ecartsJoueurs[ecran]);
     }
 
     /// <summary>
@@ -418,7 +438,7 @@ public class EcranTitre : MonoBehaviour
             // Les pastilles des deux joueurs, SOUS le texte : « Vous » et « L'autre joueur », rouges puis vertes.
             RectTransform rangee = null;
             float hauteurJoueurs = 0f, largeurJoueurs = 0f;
-            float ecartJoueurs = tailleTexte * 0.8f;
+            float ecartJoueurs = tailleTexte * 1.2f;   // entre la consigne et les pastilles
             if (joueurs != null && joueurs.etiquettes != null && joueurs.etiquettes.Length >= 2 && !sansLogo)
             {
                 float diametre = tailleTexte * 1.2f;
@@ -428,7 +448,7 @@ public class EcranTitre : MonoBehaviour
                 rangee.anchorMin = rangee.anchorMax = new Vector2(0.5f, 0.5f);
                 rangee.pivot = new Vector2(0.5f, 1f);
 
-                float yPastille = -diametre * 0.9f;                   // de la place en haut pour le halo
+                float yPastille = -diametre * 0.7f;                   // un peu de place en haut pour le halo
                 float yEtiquette = yPastille - diametre * 0.85f;      // le nom, sous la pastille
                 float largeurEtiquette = 0f;
                 float sommeEtiquettes = 0f;
@@ -534,6 +554,9 @@ public class EcranTitre : MonoBehaviour
                 zone.anchoredPosition = new Vector2(0f, yLogo - demiLogo - ecart);
                 if (rangee != null) rangee.anchoredPosition = new Vector2(0f, yLogo - demiLogo - ecart - hauteurTexte - ecartJoueurs);
             }
+            rangees[ecran] = rangee;
+            ecartsJoueurs[ecran] = ecartJoueurs;
+            PlacerLesPastilles(ecran);
             contenu.localScale = new Vector3(reduction, reduction, 1f);
         }
 

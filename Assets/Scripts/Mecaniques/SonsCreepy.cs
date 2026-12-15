@@ -4,7 +4,7 @@ using UnityEngine;
 /// Les sons « creepy » de Gabriel (creepy-1, creepy-2…) : pendant la partie, de temps en temps,
 /// un des sons tombe à un moment au hasard, pour que les joueurs ne se sentent jamais tranquilles.
 ///
-///   - Seulement pendant la partie (du coup de sonnette à la fin) : jamais pendant l'attente (écran titre).
+///   - Pendant l'attente des joueurs (écran titre) ET pendant la partie, jusqu'au bon code. Plus rien à la victoire.
 ///   - Jamais pendant l'intro du monstre (elle a ses propres sons) : le son attend qu'elle soit finie.
 ///   - Un son au hasard parmi « Sons », jamais le même deux fois de suite (s'il y en a au moins deux),
 ///     avec un pitch un peu différent à chaque fois.
@@ -63,7 +63,7 @@ public class SonsCreepy : MonoBehaviour
 
         if (!PartieEnCours())
         {
-            if (prochain >= 0f && source.isPlaying) source.Stop();
+            if (source.isPlaying) source.Stop();   // ex. : un son creepy jouait au moment du bon code : il est coupé
             prochain = -1f;
             return;
         }
@@ -75,22 +75,27 @@ public class SonsCreepy : MonoBehaviour
             return;
         }
 
-        if (Time.time < prochain) return;
-
-        // L'intro du monstre a ses propres sons : on attend qu'elle soit finie.
+        // L'intro du monstre a ses propres sons : un son de l'écran titre est coupé, le prochain attend qu'elle soit finie.
         if (MonstreDirecteur.IntroEnCours)
         {
-            prochain = Time.time + 2f;
+            if (source.isPlaying) source.Stop();
+            if (prochain < Time.time + 2f) prochain = Time.time + 2f;
             return;
         }
+
+        if (Time.time < prochain) return;
 
         Jouer();
     }
 
+    /// <summary>
+    /// De l'attente des joueurs (écran titre) jusqu'au bon code : l'ambiance inquiète commence avant même la partie.
+    /// Plus rien à la victoire (étape Fin) : pas de confusion avec la fin heureuse.
+    /// </summary>
     static bool PartieEnCours()
     {
         GestionnaireEtapes jeu = GestionnaireEtapes.Instance;
-        return jeu != null && jeu.Etapes != null && jeu.IndexActuel >= 1;
+        return jeu != null && jeu.Etapes != null && jeu.IndexActuel >= 0 && !(jeu.EtapeActuelle is EtapeFin);
     }
 
     void Jouer()

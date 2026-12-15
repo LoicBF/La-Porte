@@ -84,6 +84,9 @@ public class MonstreDirecteur : MonoBehaviour
     public float secondesImmobile = 1f;
     public string introCouloir = "Porte_Repart";
     public string introChambre = "Debut_Piece";
+    [Tooltip("Le son quand les lumières se rallument et qu'on voit le monstre pour la 1re fois (apparition-monstre), les deux écrans.\n" +
+             "Branché par « La Porte → Brancher les sons ».")]
+    public AudioSource sonApparition;
     [Tooltip("Le son de l'intro dans le corridor (intro-monstre-corridor), joué avec son animation.")]
     public AudioSource sonIntroCouloir;
     [Tooltip("Le son de l'intro dans la chambre (intro-monstre-chambre), joué avec son animation.")]
@@ -295,7 +298,7 @@ public class MonstreDirecteur : MonoBehaviour
         if (monstreChambre != null) monstreChambre.jouerLesPas = pasDesMarqueursDeLoic;
 
         // Ses sons sont chargés d'avance : dans le build, rien ne doit attendre le disque au moment où ils jouent.
-        foreach (AudioSource son in new[] { sonIntroCouloir, sonIntroChambre, sonPriseCle, sonJumpscare })
+        foreach (AudioSource son in new[] { sonApparition, sonIntroCouloir, sonIntroChambre, sonPriseCle, sonJumpscare })
         {
             if (son != null && son.clip != null) son.clip.LoadAudioData();
         }
@@ -435,6 +438,8 @@ public class MonstreDirecteur : MonoBehaviour
         montre = true;
         yield return new WaitForSeconds(dureeNoirIntro);
 
+        // La lumière revient : on le voit. Le son d'apparition part en même temps que la lumière.
+        Essayer(() => Jouer(sonApparition), "jouer le son d'apparition");
         yield return noir.Rallumer();
         yield return new WaitForSeconds(secondesImmobile);
 
@@ -621,6 +626,7 @@ public class MonstreDirecteur : MonoBehaviour
         if (monstreCouloir != null) monstreCouloir.Cacher();
         if (monstreChambre != null) monstreChambre.Cacher();
         if (cleSuit != null) CleEmportee();   // il l'avait dans la main : elle disparaît avec lui
+        JournauxQuiTombent.ToutFaireDisparaitre();   // l'énigme est finie : la table est vide quand la lumière revient
         Arreter(sonIntroCouloir);
         Arreter(sonIntroChambre);
         yield return new WaitForSeconds(dureeNoirVictoire);

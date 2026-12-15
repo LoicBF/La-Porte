@@ -90,7 +90,7 @@ public class LumiereInterrupteur : MonoBehaviour
     float Cible()
     {
         if (toutAllume) return 1f;
-        bool allumee = inverser ? !Capteurs.InterrupteurAllume : Capteurs.InterrupteurAllume;
+        bool allumee = inverser ? !Capteurs.ModeCouleursAffiche : Capteurs.ModeCouleursAffiche;   // intro du monstre : mode lumières
         return allumee ? 1f : 0f;
     }
 

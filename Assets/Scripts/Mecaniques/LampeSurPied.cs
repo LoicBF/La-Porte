@@ -55,7 +55,7 @@ public class LampeSurPied : MonoBehaviour
     public bool suivreLaLED = true;
 
     public int IndexCouleur { get; private set; }
-    public bool EstAllumee => Capteurs.InterrupteurAllume;
+    public bool EstAllumee => Capteurs.ModeCouleursAffiche;   // éteinte pendant l'intro du monstre (mode lumières)
     public bool AnimationEnCours => routineAnimation != null;
 
     /// <summary>Vrai quand la couleur est fixée (après l'énigme) : le heurtoir ne la change plus.</summary>

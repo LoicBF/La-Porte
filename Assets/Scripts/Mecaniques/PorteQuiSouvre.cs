@@ -171,7 +171,7 @@ public class PorteQuiSouvre : MonoBehaviour
         }
     }
 
-    float CibleLumiere() => eteindreEnModeCouleurs && Capteurs.InterrupteurAllume ? 0f : 1f;
+    float CibleLumiere() => eteindreEnModeCouleurs && Capteurs.ModeCouleursAffiche ? 0f : 1f;
 
     /// <summary>
     /// La lumière de l'autre pièce : éteinte d'un coup quand la porte est fermée (plus rien ne passe),
