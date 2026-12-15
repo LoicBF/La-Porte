@@ -7350,7 +7350,7 @@ MonoBehaviour:
   porteChambre: {fileID: 924767092}
   distancePleinVolume: 2
   distanceMax: 12
-  secondesAvantIntro: 3
+  secondesAvantIntro: 1
   dureeClignotement: 1.2
   dureeNoirIntro: 3
   secondesImmobile: 1

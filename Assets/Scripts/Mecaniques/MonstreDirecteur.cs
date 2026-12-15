@@ -74,8 +74,9 @@ public class MonstreDirecteur : MonoBehaviour
     public float distanceMax = 12f;
 
     [Header("1. Intro")]
-    [Tooltip("Secondes pendant lesquelles la scène est visible après l'écran titre, avant que les lumières s'éteignent (ex. 3 ou 5).")]
-    public float secondesAvantIntro = 3f;
+    [Tooltip("Secondes pendant lesquelles la scène est visible après l'écran titre (après son fondu de 2,5 s),\n" +
+             "avant que les lumières commencent à clignoter. 1 = le monstre arrive vite (ex. 1 à 3).")]
+    public float secondesAvantIntro = 1f;
     [Tooltip("Durée du clignotement des lumières avant le noir (secondes).")]
     public float dureeClignotement = 1.2f;
     [Tooltip("Durée du noir complet. Le monstre apparaît pendant le noir (et la porte de la chambre s'ouvre).")]
