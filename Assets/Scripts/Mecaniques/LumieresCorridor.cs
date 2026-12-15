@@ -111,17 +111,18 @@ public class LumieresCorridor : MonoBehaviour
              "Pas trop bas : le corridor doit rester lisible.")]
     [Range(0f, 1f)] public float intensiteCorridorSombre = 0.3f;
 
-    [Tooltip("L'intensité du spot sur les têtes (les lumières du corridor sont à 1). Plus haut = visages plus clairs.")]
-    [Range(0f, 10f)] public float intensiteSpot = 1.5f;
+    [Tooltip("L'intensité du spot sur les têtes (les lumières du corridor sont à 1). Plus haut = visages plus clairs.\n" +
+             "Au-dessus de 1, les visages deviennent blancs (la couleur sature) : rester autour de 0,5 à 1.")]
+    [Range(0f, 10f)] public float intensiteSpotTetes = 0.8f;
 
     [Tooltip("L'ouverture du cône du spot (degrés). Plus grand = éclaire plus large autour des têtes.")]
-    [Range(10f, 120f)] public float angleSpot = 45f;
+    [Range(10f, 120f)] public float angleSpotTetes = 38f;
 
     [Tooltip("La partie du cône à pleine force (degrés, plus petit que l'angle du spot) : le reste fond vers le bord.")]
-    [Range(0f, 120f)] public float angleInterieurSpot = 15f;
+    [Range(0f, 120f)] public float angleInterieurSpotTetes = 15f;
 
     [Tooltip("La portée du spot (mètres).")]
-    public float porteeSpot = 4.5f;
+    public float porteeSpotTetes = 4f;
 
     public Color couleurSpot = new Color(1f, 0.95f, 0.85f);
 
@@ -186,11 +187,11 @@ public class LumieresCorridor : MonoBehaviour
 
         spot.transform.position = source;
         if ((cible - source).sqrMagnitude > 1e-4f) spot.transform.rotation = Quaternion.LookRotation(cible - source);
-        spot.spotAngle = angleSpot;
-        spot.innerSpotAngle = Mathf.Min(angleInterieurSpot, angleSpot);
-        spot.range = porteeSpot;
+        spot.spotAngle = angleSpotTetes;
+        spot.innerSpotAngle = Mathf.Min(angleInterieurSpotTetes, angleSpotTetes);
+        spot.range = porteeSpotTetes;
         spot.color = couleurSpot;
-        spot.intensity = intensiteSpot * noirPhase2;
+        spot.intensity = intensiteSpotTetes * noirPhase2;
         spot.enabled = true;
     }
 
