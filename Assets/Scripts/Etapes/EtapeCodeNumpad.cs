@@ -24,6 +24,22 @@ public class EtapeCodeNumpad : Etape
     public AudioSource sonMauvaisCode;
     public AudioSource sonBonCode;
 
+    [Header("Sonnette (phase 2) : le monstre grogne")]
+    [Tooltip("La sonnette ne sert plus à l'énigme en phase 2 : elle fait GROGNER le monstre derrière la porte de la chambre\n" +
+             "(seulement dans l'enceinte de la chambre, celle du visiteur). Vide = Assets/Resources/Sons/grognement-monstre.wav.")]
+    public AudioClip grognement;
+
+    [Range(0f, 1f)] public float volumeGrognement = 0.9f;
+
+    [Tooltip("Pas de nouveau grognement avant ce temps (secondes) : sonner plusieurs fois de suite ne les empile pas.")]
+    public float pauseEntreGrognements = 4f;
+
+    [Tooltip("Hauteur au hasard entre ces deux valeurs (1 = normale) : chaque grognement est un peu différent.")]
+    public Vector2 hauteurGrognement = new Vector2(0.85f, 1.05f);
+
+    AudioSource sourceGrognement;
+    float heureDernierGrognement = -100f;
+
     /// <summary>Time.time du dernier mauvais code (pour afficher « CODE FAUX » un moment).</summary>
     public float HeureDerniereErreur { get; private set; } = -100f;
 
@@ -51,6 +67,30 @@ public class EtapeCodeNumpad : Etape
     {
         // Renvoyé chaque seconde : si TouchDesigner redémarre ou rate un message, il l'a quand même.
         if (Capteurs.PeutEnvoyerOSC && Time.time - heureDernierEnvoi >= 1f) EnvoyerCode();
+    }
+
+    /// <summary>Phase 2 : la sonnette fait grogner le monstre, derrière la porte (enceinte de la chambre).</summary>
+    public override void QuandSonnette()
+    {
+        if (Time.time - heureDernierGrognement < pauseEntreGrognements) return;
+
+        if (sourceGrognement == null)
+        {
+            AudioClip clip = grognement != null ? grognement : Resources.Load<AudioClip>("Sons/grognement-monstre");
+            if (clip == null) { Debug.LogWarning($"[{Nom}] Pas de son de grognement (Assets/Resources/Sons/grognement-monstre.wav)."); return; }
+            var objet = new GameObject("Grognement du monstre (sonnette, phase 2)");
+            objet.transform.SetParent(transform, false);
+            sourceGrognement = objet.AddComponent<AudioSource>();
+            sourceGrognement.playOnAwake = false;
+            sourceGrognement.clip = clip;
+            var sortie = objet.AddComponent<SortieSon>();
+            sortie.espace = Espace.Chambre;   // le visiteur, qui vient de sonner
+            sortie.Appliquer();
+        }
+
+        heureDernierGrognement = Time.time;
+        sourceGrognement.pitch = Random.Range(hauteurGrognement.x, hauteurGrognement.y);
+        sourceGrognement.PlayOneShot(sourceGrognement.clip, volumeGrognement);
     }
 
     public override void QuandCodeNumpad(bool bonCode)
