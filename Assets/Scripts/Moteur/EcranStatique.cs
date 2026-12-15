@@ -51,6 +51,31 @@ public class EcranStatique : MonoBehaviour
         Rafraichir();
     }
 
+    /// <summary>
+    /// La statique s'efface en fondu (image ET son) pendant « duree » secondes : on voit apparaître ce qui est dessous
+    /// (ex. l'écran « vous avez perdu »). Puis l'objet se détruit.
+    /// </summary>
+    public System.Collections.IEnumerator Disparaitre(float duree)
+    {
+        float debut = Time.unscaledTime;
+        float volumeDepart = son != null ? son.volume : 0f;
+        SortieSon sortie = GetComponent<SortieSon>();
+        if (sortie != null) sortie.enabled = false;   // c'est le fondu qui règle le volume, maintenant
+        while (true)
+        {
+            float t = duree > 0f ? Mathf.Clamp01((Time.unscaledTime - debut) / duree) : 1f;
+            float alpha = 1f - Mathf.SmoothStep(0f, 1f, t);
+            foreach (CanvasGroup groupe in groupes)
+            {
+                if (groupe != null) groupe.alpha = alpha;
+            }
+            if (son != null) son.volume = volumeDepart * alpha;
+            if (t >= 1f) break;
+            yield return null;
+        }
+        Destroy(gameObject);
+    }
+
     void Construire(VideoClip video, AudioClip audio, float volume)
     {
         imageVideo = new RenderTexture(854, 480, 0) { name = "Statique (vidéo)" };

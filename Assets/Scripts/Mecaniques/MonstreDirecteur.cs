@@ -166,8 +166,11 @@ public class MonstreDirecteur : MonoBehaviour
     [Tooltip("Le texte sur fond noir après la statique (même apparence que l'écran de fin).")]
     [TextArea(2, 4)] public string texteDefaite = "Vous avez malheureusement perdu.\nEssayez votre chance plus tard.";
 
-    [Tooltip("Secondes du fond noir avec le texte, puis l'écran titre revient.")]
-    public float secondesEcranDefaite = 5f;
+    [Tooltip("Secondes du fondu de la statique vers le fond noir avec le texte (au moins 1 s : pas de coupure sèche).")]
+    [Min(0f)] public float dureeTransitionDefaite = 1.5f;
+
+    [Tooltip("Secondes pendant lesquelles le message reste affiché (après le fondu), puis l'écran titre revient.")]
+    public float secondesMessageDefaite = 7f;
 
     enum Phase { Attente, Intro, Avancees, Victoire, Jumpscare, Fini }
 
@@ -737,13 +740,14 @@ public class MonstreDirecteur : MonoBehaviour
             statique.Montrer();
             yield return new WaitForSeconds(secondesStatique);
 
-            // Fond noir et « Vous avez malheureusement perdu » (même apparence que l'écran de fin), d'un coup.
+            // Fond noir et « Vous avez malheureusement perdu » (même apparence que l'écran de fin), SOUS la statique;
+            // la statique s'efface en fondu (image et son) et laisse apparaître le message.
             EtapeFin fin = FindAnyObjectByType<EtapeFin>(FindObjectsInactive.Include);
             EcranTitre.Reglages reglages = fin != null ? fin.ecranFin.AvecTexte(texteDefaite)
                                                        : new EcranTitre.Reglages { texte = texteDefaite };
             EcranTitre.Creer(reglages, "Écran « vous avez perdu » (créé par le Monstre)", enFondu: false, sansLogo: true);
-            Destroy(statique.gameObject);
-            yield return new WaitForSeconds(secondesEcranDefaite);
+            yield return statique.Disparaitre(Mathf.Max(1f, dureeTransitionDefaite));
+            yield return new WaitForSeconds(secondesMessageDefaite);
         }
         else
         {
