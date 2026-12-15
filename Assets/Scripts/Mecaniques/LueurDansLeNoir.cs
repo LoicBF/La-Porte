@@ -18,6 +18,12 @@ using UnityEngine;
 /// </summary>
 public class LueurDansLeNoir : MonoBehaviour
 {
+    /// <summary>
+    /// Les lumières ULTRAVIOLETTES (ex. la lampe sur pied en phase 2) : elles ne comptent pas comme de la lumière
+    /// (une lumière noire fait briller la peinture phosphorescente, elle ne l'éteint pas).
+    /// </summary>
+    public static readonly HashSet<Light> LumieresUltraviolet = new HashSet<Light>();
+
     [Tooltip("Le matériau qui brille dans le noir. Tous les objets de la scène qui l'utilisent sont commandés.")]
     public Material materiau;
 
@@ -142,6 +148,7 @@ public class LueurDansLeNoir : MonoBehaviour
         foreach (Light lumiere in lumieres)
         {
             if (lumiere == null || !lumiere.isActiveAndEnabled || lumiere.intensity <= 0f) continue;
+            if (LumieresUltraviolet.Contains(lumiere)) continue;   // lumière UV : elle ne recharge pas la peinture
             if (lumiere.type != LightType.Point && lumiere.type != LightType.Spot) continue;
 
             Vector3 vers = point - lumiere.transform.position;

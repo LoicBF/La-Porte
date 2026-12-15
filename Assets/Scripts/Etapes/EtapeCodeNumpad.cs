@@ -37,11 +37,14 @@ public class EtapeCodeNumpad : Etape
         EnvoyerCode();
         // Phase 2 : l'interrupteur en bas assombrit le corridor et allume le spot sur les têtes (LumieresCorridor).
         foreach (LumieresCorridor corridor in FindObjectsByType<LumieresCorridor>(FindObjectsSortMode.None)) corridor.InterrupteurPhase2(true);
+        // Phase 2 : la lampe de la chambre devient une lumière ultraviolette (mauve); le heurtoir la fait vaciller.
+        foreach (LampeSurPied lampe in FindObjectsByType<LampeSurPied>(FindObjectsSortMode.None)) lampe.ModeUltraviolet(true);
     }
 
     protected override void Sortir()
     {
         foreach (LumieresCorridor corridor in FindObjectsByType<LumieresCorridor>(FindObjectsSortMode.None)) corridor.InterrupteurPhase2(false);
+        foreach (LampeSurPied lampe in FindObjectsByType<LampeSurPied>(FindObjectsSortMode.None)) lampe.ModeUltraviolet(false);
     }
 
     void Update()   // seulement pendant cette étape (le gestionnaire désactive les autres)

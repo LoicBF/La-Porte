@@ -9,6 +9,9 @@ using UnityEngine;
 ///    Au départ, la lampe est sur la couleur de la LED de l'Arduino (sinon : la 1re couleur hors de la solution,
 ///    ou la 1re couleur tout court quand la solution les utilise toutes, comme avec 3 couleurs).
 ///  - La sonnette (sélection d'une couleur) est gérée par l'étape EtapeEnigmeCouleurs.
+///  - PHASE 2 (étape « 3 - Code du numpad » : ModeUltraviolet) : la lampe devient une LUMIÈRE ULTRAVIOLETTE (mauve).
+///    C'est elle qui « fait apparaître » les chiffres verts phosphorescents. Le heurtoir ne change plus sa couleur
+///    (ça ne voulait plus rien dire) : il la fait trembler ET vaciller, allumée ou éteinte.
 ///  - L'ampoule (le matériau émissif) suit la lumière : éteinte avec elle, et de la même couleur.
 ///  - Animation « on peut interagir avec moi » (Lamp_interact) : la lampe tremble.
 ///    Elle joue seulement à chaque coup de heurtoir, allumée OU éteinte (je cogne → la lampe réagit).
@@ -53,6 +56,31 @@ public class LampeSurPied : MonoBehaviour
              "(L'Arduino change la LED en mode couleurs : interrupteur à 0, comme Unity.)\n" +
              "DÉCOCHÉ : Unity compte lui-même les coups (la lampe peut alors se décaler de la LED).")]
     public bool suivreLaLED = true;
+
+    [Header("Phase 2 : lumière ultraviolette")]
+    [Tooltip("La couleur de la lampe pendant l'étape « 3 - Code du numpad » : un mauve de lumière noire (UV).")]
+    public Color couleurUltraviolet = new Color(0.55f, 0.15f, 1f);
+
+    [Tooltip("La force de la lampe UV, par rapport à sa force normale (1 = pareille).")]
+    [Range(0f, 3f)] public float intensiteUltraviolet = 1f;
+
+    /// <summary>Vrai pendant l'étape « 3 - Code du numpad » : lampe mauve (UV), le heurtoir la fait vaciller.</summary>
+    public bool Ultraviolet { get; private set; }
+
+    /// <summary>Appelé par l'étape « 3 - Code du numpad » (Entrer : true, Sortir : false).</summary>
+    public void ModeUltraviolet(bool actif)
+    {
+        Ultraviolet = actif;
+        // Le tableau phosphorescent ne compte pas la lumière UV comme de la lumière : elle le fait briller, au contraire.
+        if (actif) LueurDansLeNoir.LumieresUltraviolet.Add(lumiere);
+        else LueurDansLeNoir.LumieresUltraviolet.Remove(lumiere);
+        Afficher();
+    }
+
+    void OnDestroy() => LueurDansLeNoir.LumieresUltraviolet.Remove(lumiere);
+
+    /// <summary>La force de la lampe allumée : normale, ou celle de la lampe UV.</summary>
+    float IntensiteBase => intensiteNormale * (Ultraviolet ? intensiteUltraviolet : 1f);
 
     public int IndexCouleur { get; private set; }
     public bool EstAllumee => Capteurs.ModeCouleursAffiche;   // éteinte pendant l'intro du monstre (mode lumières)
@@ -151,17 +179,17 @@ public class LampeSurPied : MonoBehaviour
         float scintillement = Mathf.Clamp01(lumiere.intensity);   // la valeur que l'Animator vient d'écrire
         partieEmissive.RetirerCouleursAnimees();                  // l'abat-jour : seulement nos couleurs à nous
 
-        if (scintillementEnCours && !EstAllumee)
+        if (scintillementEnCours && (!EstAllumee || Ultraviolet))
         {
-            // Lampe éteinte qui réagit au heurtoir : la lumière et l'ampoule scintillent, dans la couleur de la lampe.
+            // Lampe éteinte (ou lampe UV) qui réagit au heurtoir : la lumière et l'ampoule vacillent, dans sa couleur.
             lumiere.enabled = true;
-            lumiere.intensity = scintillement * intensiteNormale;
+            lumiere.intensity = scintillement * IntensiteBase;
             partieEmissive.Allumer(lumiere.color * (scintillement * Coupure.ForceLumieres));
         }
         else
         {
             // On ne garde que le mouvement : la lumière comme l'interrupteur (et le fondu) la veulent.
-            lumiere.intensity = intensiteNormale * Force;
+            lumiere.intensity = IntensiteBase * Force;
         }
     }
 
@@ -190,7 +218,9 @@ public class LampeSurPied : MonoBehaviour
     void CouleurSuivante()
     {
         // La lampe réagit au heurtoir, allumée ou non. Éteinte, sa lumière scintille aussi.
-        if (animerAChaqueCoup) JouerAnimation(scintillerSiEteinte && !EstAllumee);
+        if (animerAChaqueCoup) JouerAnimation(Ultraviolet || (scintillerSiEteinte && !EstAllumee));
+
+        if (Ultraviolet) return;   // phase 2 : la lampe UV vacille, mais ne change plus de couleur
 
         if (!EstAllumee) return;   // condition du document : la couleur ne change que si la lampe est allumée
         if (CouleurFixee) return;   // après l'énigme : la lampe tremble encore, mais garde sa couleur
@@ -232,10 +262,10 @@ public class LampeSurPied : MonoBehaviour
     /// <summary>La lumière ET l'ampoule, toujours ensemble : la couleur de la lampe, à la force du moment (fondu).</summary>
     void Afficher()
     {
-        lumiere.color = ReglagesJeu.Instance.Couleur(IndexCouleur);
+        lumiere.color = Ultraviolet ? couleurUltraviolet : ReglagesJeu.Instance.Couleur(IndexCouleur);
 
         float force = Force;
-        lumiere.intensity = intensiteNormale * force;   // la coupure de courant, elle, est appliquée au rendu (Coupure)
+        lumiere.intensity = IntensiteBase * force;   // la coupure de courant, elle, est appliquée au rendu (Coupure)
         lumiere.enabled = force > 0f;
 
         coupureAffichee = Coupure.ForceLumieres;
